@@ -1,39 +1,55 @@
 {
   "expo": {
-    "name": "ADET",
-    "slug": "ADET",
+    "name": "Adet Takvimi & Regl Takibi - Adetim",
+    "slug": "adetim",
     "version": "1.0.0",
+    "description": "Adetim, adet döngünüzü, ovülasyon günlerinizi ve doğurganlık pencerenizi takip etmenin en şık ve güvenli yoludur. 30'dan fazla semptom ve ruh hali takibi ile sağlığınızı kontrol altında tutun.",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "adet",
+    "scheme": "adetim",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/images/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
-    "ios": {
-      "supportsTablet": true
+      "backgroundColor": "#FFFFFF"
     },
     "android": {
+      "package": "com.adetakvim.app",
+      "permissions": [
+        "RECEIVE_BOOT_COMPLETED",
+        "SCHEDULE_EXACT_ALARM",
+        "NOTIFICATIONS"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#FFFFFF"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
-    },
-    "web": {
-      "bundler": "metro",
-      "output": "static",
-      "favicon": "./assets/images/favicon.png"
+      "versionCode": 1
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "expo-localization",
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#E8446A"
+        }
+      ],
+      "./withAndroidPackageFix.js"
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "c4d9294e-762e-4f1a-b98f-5d0d5c1aaa0d"
+      },
+      "router": {}
+    },
+    "owner": "admins_r"
   }
 }

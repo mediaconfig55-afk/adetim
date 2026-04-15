@@ -1,59 +1,83 @@
-import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { useFonts } from 'expo-font';
+import React, { useEffect, useState, useRef } from 'react';
 import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
-import 'react-native-reanimated';
+import { AppState, AppStateStatus } from 'react-native';
+import { useAppStore } from '../src/stores/appStore';
+import LockScreen from '../src/components/LockScreen';
+import '../src/i18n';
 
-import { useColorScheme } from '@/components/useColorScheme';
-
-export {
-  // Catch any errors thrown by the Layout component.
-  ErrorBoundary,
-} from 'expo-router';
-
-export const unstable_settings = {
-  // Ensure that reloading on `/modal` keeps a back button present.
-  initialRouteName: '(tabs)',
-};
-
-// Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const [loaded, error] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
-    ...FontAwesome.font,
-  });
+  const loadData = useAppStore((s) => s.loadData);
+  const isDarkMode = useAppStore((s) => s.isDarkMode);
+  const settings = useAppStore((s) => s.settings);
+  const isUnlocked = useAppStore((s) => s.isUnlocked);
+  const setUnlocked = useAppStore((s) => s.setUnlocked);
+  
+  const [isReady, setIsReady] = useState(false);
+  const appState = useRef(AppState.currentState);
 
-  // Expo Router uses Error Boundaries to catch errors in the navigation tree.
   useEffect(() => {
-    if (error) throw error;
-  }, [error]);
-
-  useEffect(() => {
-    if (loaded) {
-      SplashScreen.hideAsync();
+    async function init() {
+      try {
+        await loadData();
+      } catch (e) {
+        console.error('Failed to load data:', e);
+      } finally {
+        setIsReady(true);
+        await SplashScreen.hideAsync();
+      }
     }
-  }, [loaded]);
+    init();
+  }, []);
 
-  if (!loaded) {
-    return null;
-  }
+  useEffect(() => {
+    if (!isReady) return;
 
-  return <RootLayoutNav />;
-}
+    // Set initial lock state based on settings
+    if (settings.isPinEnabled || settings.biometricEnabled) {
+      setUnlocked(false);
+    } else {
+      setUnlocked(true);
+    }
 
-function RootLayoutNav() {
-  const colorScheme = useColorScheme();
+    const subscription = AppState.addEventListener('change', nextAppState => {
+      if (
+        appState.current.match(/inactive|background/) &&
+        nextAppState === 'active'
+      ) {
+        if (settings.isPinEnabled || settings.biometricEnabled) {
+          setUnlocked(false);
+        }
+      }
+      appState.current = nextAppState;
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, [settings.isPinEnabled, settings.biometricEnabled, isReady]);
+
+  if (!isReady) return null;
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+    <>
+      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="onboarding" />
+        <Stack.Screen name="setup" />
+        <Stack.Screen name="(tabs)" />
       </Stack>
-    </ThemeProvider>
+
+      {isReady && !isUnlocked && (settings.isPinEnabled || settings.biometricEnabled) && (
+        <LockScreen 
+          onUnlock={() => setUnlocked(true)}
+          isBiometricEnabled={settings.biometricEnabled}
+        />
+      )}
+    </>
   );
 }
