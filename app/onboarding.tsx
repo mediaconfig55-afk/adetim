@@ -249,6 +249,7 @@ function AnimatedDot({ slideData, index, scrollX, isActive }: {
 
 // ─── İsim giriş adımı (ayrı bileşen - kendi hook setine sahip) ───
 function NameStep({ onComplete }: { onComplete: (name: string) => void }) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [userName, setUserName] = useState('');
 
@@ -259,8 +260,8 @@ function NameStep({ onComplete }: { onComplete: (name: string) => void }) {
           <View style={styles.nameIconContainer}>
             <MaterialCommunityIcons name="star-face" size={60} color="#D4A76A" />
           </View>
-          <Text style={[styles.slideTitle, { color: '#FFFFFF' }]}>Seninle tanışalım!</Text>
-          <Text style={[styles.slideDesc, { marginBottom: 30 }]}>Sana nasıl hitap etmemizi istersin?</Text>
+          <Text style={[styles.slideTitle, { color: '#FFFFFF' }]}>{t('onboarding.nice_to_meet_you')}</Text>
+          <Text style={[styles.slideDesc, { marginBottom: 30 }]}>{t('onboarding.how_should_we_call_you')}</Text>
           <TextInput
             style={styles.nameInput}
             placeholder="İsminiz..."
@@ -278,7 +279,7 @@ function NameStep({ onComplete }: { onComplete: (name: string) => void }) {
             style={[styles.nextButtonWrapper, { marginTop: 30, width: '100%' }]}
           >
             <LinearGradient colors={['#E8446A', '#FF6B8A']} style={styles.nextButton}>
-              <Text style={styles.nextButtonText}>Devam Et</Text>
+              <Text style={styles.nextButtonText}>{t('onboarding.continue')}</Text>
               <MaterialCommunityIcons name="arrow-right" size={20} color="#FFF" />
             </LinearGradient>
           </TouchableOpacity>

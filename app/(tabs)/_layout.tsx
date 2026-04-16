@@ -94,7 +94,7 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => (
             <View style={focused ? [styles.activeIconContainer, { backgroundColor: theme.tabBarActive + '15' }] : undefined}>
               <MaterialCommunityIcons
-                name={focused ? 'chart-arc' : 'chart-arc'}
+                name={focused ? 'chart-arc' : 'chart-line-variant'}
                 size={24}
                 color={color}
               />

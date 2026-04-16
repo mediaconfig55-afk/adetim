@@ -1,4 +1,4 @@
-// ADETİM - Döngü & Log Tipleri
+// ADETİM — Döngü & Log Tipleri
 
 export interface Cycle {
   id: string;
@@ -34,8 +34,9 @@ export interface DailyLog {
   date: string;         // ISO date
   cycleId?: string;
   flow: FlowIntensity;
-  temperature?: number;  // BBT
-  weight?: number;
+  temperature?: number;  // BBT (Bazal Beden Sıcaklığı)
+  weight?: number;       // kg veya lb
+  waterGlasses?: number; // Günlük su bardak sayısı (0-8+)
   moods: MoodType[];
   symptoms: SymptomType[];
   cervicalMucus?: CervicalMucusType;
@@ -67,6 +68,7 @@ export interface Settings {
   lutealPhaseLength: number;
   temperatureUnit: 'celsius' | 'fahrenheit';
   weightUnit: 'kg' | 'lb';
+  waterGoal: number; // günde hedef bardak sayısı (default: 8)
   theme: string;
   darkMode: boolean;
   language: string;
@@ -86,6 +88,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lutealPhaseLength: 14,
   temperatureUnit: 'celsius',
   weightUnit: 'kg',
+  waterGoal: 8,
   theme: 'default',
   darkMode: false,
   language: 'tr',

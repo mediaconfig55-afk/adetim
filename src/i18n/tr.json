@@ -19,7 +19,10 @@
     "get_started": "Başlayalım",
     "next": "İleri",
     "skip": "Atla",
-    "back": "Geri"
+    "back": "Geri",
+    "nice_to_meet_you": "Seninle tanışalım!",
+    "how_should_we_call_you": "Sana nasıl hitap etmemizi istersin?",
+    "continue": "Devam Et"
   },
   "setup": {
     "title": "Bilgilerinizi Girin",
@@ -32,7 +35,9 @@
     "goal_conceive": "Hamile Kalmak",
     "goal_birth_control": "Doğum Kontrolü",
     "complete": "Tamamla",
-    "days": "gün"
+    "days": "gün",
+    "today": "Bugün",
+    "days_ago": "{{count}} gün önce"
   },
   "tabs": {
     "home": "Ana Sayfa",
@@ -58,7 +63,15 @@
     "phase_follicular": "Folliküler Faz",
     "phase_ovulation": "Ovülasyon Fazı",
     "phase_luteal": "Luteal Faz",
-    "quick_log": "Hızlı Kayıt"
+    "quick_log": "Hızlı Kayıt",
+    "cycle_timeline": "Döngü Süreci",
+    "start_period": "Adetim Başladı",
+    "end_period": "Adetim Bitti",
+    "period_active": "Adet Sürüyor",
+    "period_start_confirm": "Adet döngünüzü bugün başlatmak istediğinizden emin misiniz?",
+    "period_end_confirm": "Adet döngünüzün bittiğini kaydetmek istiyor musunuz?",
+    "yes": "Evet",
+    "no": "Hayır"
   },
   "calendar": {
     "title": "Takvim",
@@ -66,7 +79,14 @@
     "period": "Adet",
     "fertile": "Doğurgan",
     "ovulation": "Ovülasyon",
-    "predicted": "Tahmini"
+    "predicted": "Tahmini",
+    "flow_intensity": "Akış Yoğunluğu",
+    "mood": "Ruh Hali",
+    "symptoms": "Semptomlar",
+    "notes": "Notlar",
+    "no_log": "Bu gün için kayıt bulunamadı",
+    "no_log_hint": "Kayıt sekmesinden günlük ekleyebilirsiniz ✨",
+    "log_this_day": "Bu günü kaydet"
   },
   "log": {
     "title": "Günlük Kayıt",
@@ -79,14 +99,22 @@
     "flow_very_heavy": "Çok Yoğun",
     "symptoms": "Semptomlar",
     "mood": "Ruh Hali",
-    "temperature": "Vücut Sıcaklığı",
+    "temperature": "Vücut Sıcaklığı (BBT)",
+    "temperature_placeholder": "36.5",
     "weight": "Kilo",
+    "weight_placeholder": "60",
+    "water": "Su Takibi",
+    "water_glasses": "bardak",
+    "water_goal": "Günlük Hedef",
     "intercourse": "Cinsel İlişki",
     "protected": "Korunmalı",
     "medication": "İlaç",
     "notes": "Notlar",
+    "notes_placeholder": "Bugün nasıl hissediyorsunuz?",
     "save": "Kaydet",
-    "saved": "Kaydedildi!"
+    "saved": "Kaydedildi!",
+    "past_date_warning": "Geçmiş tarih için kayıt yapılıyor",
+    "editing_date": "tarihi için kayıt"
   },
   "symptoms": {
     "cramps": "Kramp",
@@ -146,7 +174,16 @@
     "longest": "En Uzun",
     "mood_analysis": "Ruh Hali Analizi",
     "symptom_analysis": "Semptom Analizi",
-    "no_data": "Henüz yeterli veri yok"
+    "no_data": "Henüz yeterli veri yok",
+    "history": "Geçmiş Kayıtlar",
+    "no_history": "Henüz bir günlük kaydınız bulunmuyor.",
+    "bbt_chart": "Bazal Vücut Sıcaklığı (BBT)",
+    "weight_chart": "Kilo Takibi",
+    "water_chart": "Su Takibi",
+    "temperature_unit": "°C",
+    "weight_unit": "kg",
+    "water_avg": "Günlük Ortalama",
+    "glasses": "bardak"
   },
   "settings": {
     "title": "Ayarlar",
@@ -159,15 +196,34 @@
     "dark_mode": "Karanlık Mod",
     "language": "Dil",
     "units": "Birimler",
+    "water_goal": "Günlük Su Hedefi",
     "backup": "Yedekleme",
     "backup_data": "Veri Yedekle",
     "restore_data": "Veri Geri Yükle",
+    "export_report": "Doktor Raporu Paylaş",
     "about": "Hakkında",
     "version": "Sürüm",
     "privacy": "Gizlilik Politikası",
     "rate_app": "Uygulamayı Puanla",
     "pin_lock": "PIN Kilidi",
-    "biometric": "Biyometrik Kilit"
+    "biometric": "Biyometrik Kilit",
+    "support": "Destek ekibiyle iletişime geç",
+    "error": "Hata",
+    "notification_permission_denied": "Bildirim izni alınamadı. Lütfen cihaz ayarlarından izin verin.",
+    "select_language": "Dil seçin:",
+    "store_error": "Mağaza açılamadı.",
+    "version_info": "Sürüm {{version}}\n\nSağlığınız için özenle tasarlandı ❤️\n\n© 2026 Adetim App",
+    "email_error": "E-posta uygulaması açılamadı.",
+    "made_with_love": "Sevgiyle yapıldı ❤️",
+    "privacy_text": "ADETİM Gizlilik Politikası\n\nSon güncelleme: 10 Nisan 2026\n\n1. VERİ TOPLAMA\nADETİM uygulaması, verilerinizi yalnızca cihazınızda saklar. Hiçbir kişisel veri sunucularımıza gönderilmez.\n\n2. VERİ GÜVENLİĞİ\nTüm verileriniz cihazınızda şifrelenmiş olarak saklanır. PIN ve biyometrik kimlik doğrulama ile ek güvenlik sağlanır.\n\n3. ÜÇÜNCÜ TARAF PAYLAŞIMI\nVerileriniz hiçbir üçüncü taraf ile paylaşılmaz.\n\n4. VERİ SİLME\nUygulamayı kaldırdığınızda tüm verileriniz cihazınızdan silinir.\n\n5. ÇEREZLer\nUygulama çerez kullanmaz.\n\n6. İLETİŞİM\nSorularınız için: destek@adetim.app\n\nBu gizlilik politikası zaman zaman güncellenebilir. Güncellemeler uygulama içinde bildirilir."
+  },
+  "security": {
+    "enter_pin": "PIN Giriniz",
+    "enter_new_pin": "Yeni PIN Belirleyin",
+    "confirm_pin": "PIN'i Onaylayın",
+    "enable_pin_first": "Önce PIN kilidini aktif etmelisiniz.",
+    "verify_to_enable": "Aktifleştirmek için doğrulayın",
+    "biometric_not_supported": "Cihazınızda biyometrik kimlik doğrulama desteklenmiyor veya ayarlanmamış."
   },
   "common": {
     "cancel": "İptal",
@@ -178,6 +234,22 @@
     "done": "Bitti",
     "loading": "Yükleniyor...",
     "error": "Hata",
-    "success": "Başarılı"
+    "success": "Başarılı",
+    "back": "Geri",
+    "close": "Kapat",
+    "share": "Paylaş",
+    "days": "gün"
+  },
+  "report": {
+    "title": "Döngü Raporu",
+    "generated": "ADETİM uygulamasından oluşturuldu",
+    "date": "Rapor Tarihi",
+    "avg_cycle": "Ortalama Döngü",
+    "avg_period": "Ortalama Adet",
+    "total_cycles": "Toplam Döngü",
+    "last_period": "Son Adet",
+    "days_unit": "gün",
+    "share_error": "Rapor paylaşılamadı.",
+    "no_data": "Henüz paylaşılacak yeterli veri yok. Döngü kaydetmeye başlayın."
   }
 }

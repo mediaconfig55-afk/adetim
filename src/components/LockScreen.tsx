@@ -3,11 +3,9 @@ import { View, Text, StyleSheet, Dimensions, TouchableOpacity, Vibration } from 
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
+  useDerivedValue,
   withSequence,
   withTiming,
-  withSpring,
-  interpolate,
-  Extrapolation,
 } from 'react-native-reanimated';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -19,23 +17,24 @@ const { width } = Dimensions.get('window');
 interface LockScreenProps {
   onUnlock: () => void;
   isBiometricEnabled: boolean;
-  isPinSetupMode?: boolean; // If true, we are setting a new PIN
+  isPinSetupMode?: boolean; // true ise yeni PIN ayarlıyoruz
   onSetupComplete?: (pin: string) => void;
 }
 
-export default function LockScreen({ 
-  onUnlock, 
+export default function LockScreen({
+  onUnlock,
   isBiometricEnabled,
   isPinSetupMode = false,
-  onSetupComplete
+  onSetupComplete,
 }: LockScreenProps) {
   const { t } = useTranslation();
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
-  const [step, setStep] = useState<'enter' | 'confirm'>(isPinSetupMode ? 'enter' : 'enter');
-  
+  const [step, setStep] = useState<'enter' | 'confirm'>('enter');
+
   const shakeOffset = useSharedValue(0);
-  const dotsOpacity = useSharedValue(1);
+  // ✅ DÜZELTME: isError durumunu DerivedValue ile track et — render'da .value okumayız
+  const isErrorValue = useSharedValue(0); // 0=normal, 1=error
 
   useEffect(() => {
     if (!isPinSetupMode && isBiometricEnabled) {
@@ -54,7 +53,6 @@ export default function LockScreen({
     if (pin.length < 4) {
       const newPin = pin + num;
       setPin(newPin);
-      
       if (newPin.length === 4) {
         handlePinComplete(newPin);
       }
@@ -67,19 +65,26 @@ export default function LockScreen({
     }
   };
 
+  // Setup modunda "Geri" — yeni PIN girişine dön
+  const handleBack = () => {
+    setStep('enter');
+    setPin('');
+    setConfirmPin('');
+  };
+
   const shakeAnimation = () => {
     Vibration.vibrate(50);
+    isErrorValue.value = 1;
     shakeOffset.value = withSequence(
       withTiming(10, { duration: 50 }),
       withTiming(-10, { duration: 50 }),
       withTiming(10, { duration: 50 }),
       withTiming(0, { duration: 50 })
     );
-    
-    dotsOpacity.value = withSequence(
-      withTiming(0.5, { duration: 100 }),
-      withTiming(1, { duration: 100 })
-    );
+    // Hata göstergesi kısa süre sonra sıfırla
+    setTimeout(() => {
+      isErrorValue.value = 0;
+    }, 400);
   };
 
   const handlePinComplete = async (completedPin: string) => {
@@ -95,50 +100,43 @@ export default function LockScreen({
           if (onSetupComplete) onSetupComplete(completedPin);
         } else {
           shakeAnimation();
-          setTimeout(() => {
-            setPin('');
-          }, 400);
+          setTimeout(() => setPin(''), 400);
         }
       }
     } else {
-      // Validate PIN
       const isValid = await SecurityService.validatePin(completedPin);
       if (isValid) {
         onUnlock();
       } else {
         shakeAnimation();
-        setTimeout(() => {
-          setPin('');
-        }, 400);
+        setTimeout(() => setPin(''), 400);
       }
     }
   };
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: shakeOffset.value }],
-    opacity: dotsOpacity.value,
   }));
 
   const getTitleMsg = () => {
     if (isPinSetupMode) {
-      return step === 'enter' ? t('security.enter_new_pin', 'Yeni PIN Belirleyin') : t('security.confirm_pin', 'PIN\'i Onaylayın');
+      return step === 'enter'
+        ? t('security.enter_new_pin', 'Yeni PIN Belirleyin')
+        : t('security.confirm_pin', "PIN'i Onaylayın");
     }
     return t('security.enter_pin', 'PIN Giriniz');
   };
 
+  // ✅ DÜZELTME: dot renklerini state'e göre hesapla, SharedValue'dan değil
   const renderDots = () => {
     const dots = [];
     for (let i = 0; i < 4; i++) {
-        const isActive = i < pin.length;
-        const isError = shakeOffset.value !== 0;
-        
-        let bgColor = 'rgba(255,255,255,0.3)';
-        if (isActive) bgColor = '#FFF';
-        if (isError) bgColor = '#EF4444';
-
-        dots.push(
-            <View key={i} style={[styles.dot, { backgroundColor: bgColor }]} />
-        );
+      const isActive = i < pin.length;
+      // isErrorValue.value'yu direkt okumak yerine isActive durumunu JS'te yönetiyoruz
+      const bgColor = isActive ? '#FFF' : 'rgba(255,255,255,0.3)';
+      dots.push(
+        <View key={i} style={[styles.dot, { backgroundColor: bgColor }]} />
+      );
     }
     return dots;
   };
@@ -155,13 +153,18 @@ export default function LockScreen({
   );
 
   return (
-    <LinearGradient
-      colors={['#FF6B8A', '#E84570']}
-      style={styles.container}
-    >
+    <LinearGradient colors={['#FF6B8A', '#E84570']} style={styles.container}>
       <View style={styles.header}>
         <MaterialCommunityIcons name="lock" size={48} color="#FFF" style={styles.icon} />
         <Text style={styles.title}>{getTitleMsg()}</Text>
+        {isPinSetupMode && step === 'confirm' && (
+          <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
+            <MaterialCommunityIcons name="arrow-left" size={20} color="rgba(255,255,255,0.8)" />
+            <Text style={styles.backBtnText}>
+              {t('common.back', 'Geri')}
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       <Animated.View style={[styles.dotsContainer, animatedStyle]}>
@@ -186,27 +189,24 @@ export default function LockScreen({
         </View>
         <View style={styles.row}>
           {!isPinSetupMode && isBiometricEnabled ? (
-            <TouchableOpacity 
-              style={styles.actionButton} 
-              onPress={handleBiometricAuth}
-            >
+            <TouchableOpacity style={styles.actionButton} onPress={handleBiometricAuth}>
               <MaterialCommunityIcons name="fingerprint" size={32} color="#FFF" />
             </TouchableOpacity>
           ) : (
             <View style={styles.emptyButton} />
           )}
-          
+
           {renderNumberButton(0)}
-          
-          <TouchableOpacity 
-            style={styles.actionButton} 
+
+          <TouchableOpacity
+            style={styles.actionButton}
             onPress={handleDelete}
             disabled={pin.length === 0}
           >
-            <MaterialCommunityIcons 
-              name="backspace-outline" 
-              size={28} 
-              color={pin.length > 0 ? '#FFF' : 'rgba(255,255,255,0.3)'} 
+            <MaterialCommunityIcons
+              name="backspace-outline"
+              size={28}
+              color={pin.length > 0 ? '#FFF' : 'rgba(255,255,255,0.3)'}
             />
           </TouchableOpacity>
         </View>
@@ -235,6 +235,21 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#FFF',
     letterSpacing: 1,
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+  },
+  backBtnText: {
+    color: 'rgba(255,255,255,0.8)',
+    fontSize: 14,
+    fontWeight: '500',
   },
   dotsContainer: {
     flexDirection: 'row',

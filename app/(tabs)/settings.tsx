@@ -4,6 +4,7 @@ import {
   Switch, Alert, Modal, Linking, Platform,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import i18n from '../../src/i18n';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -119,7 +120,7 @@ export default function SettingsScreen() {
       ? 'https://apps.apple.com/app/adetim/id0000000000'
       : 'https://play.google.com/store/apps/details?id=com.adetakvim.app';
     Linking.openURL(storeUrl).catch(() => {
-      Alert.alert('Hata', 'Mağaza açılamadı.');
+      Alert.alert(t('settings.error', 'Hata'), t('settings.store_error', 'Mağaza açılamadı.'));
     });
   };
 
@@ -129,7 +130,7 @@ export default function SettingsScreen() {
       items: [
         {
           icon: 'refresh', label: t('settings.cycle_settings'), color: theme.primary, type: 'navigate',
-          onPress: () => Alert.alert(t('settings.cycle_settings'), `${t('setup.cycle_length')}: ${settings.defaultCycleLength} gün\n${t('setup.period_length')}: ${settings.defaultPeriodLength} gün`),
+          onPress: () => Alert.alert(t('settings.cycle_settings'), `${t('setup.cycle_length')}: ${settings.defaultCycleLength} ${t('common.days')}\n${t('setup.period_length')}: ${settings.defaultPeriodLength} ${t('common.days')}`),
         },
         { 
           icon: 'bell-outline', 
@@ -142,9 +143,9 @@ export default function SettingsScreen() {
         {
           icon: 'translate', label: t('settings.language'), color: '#5B8DEF', type: 'navigate',
           onPress: () => {
-            Alert.alert(t('settings.language'), 'Dil seçin:', [
-              { text: 'Türkçe', onPress: () => updateSettings({ language: 'tr' }) },
-              { text: 'English', onPress: () => updateSettings({ language: 'en' }) },
+            Alert.alert(t('settings.language'), t('settings.select_language', 'Dil seçin:'), [
+              { text: 'Türkçe', onPress: () => { i18n.changeLanguage('tr'); updateSettings({ language: 'tr' }); } },
+              { text: 'English', onPress: () => { i18n.changeLanguage('en'); updateSettings({ language: 'en' }); } },
               { text: t('common.cancel'), style: 'cancel' },
             ]);
           },
@@ -201,11 +202,11 @@ export default function SettingsScreen() {
       items: [
         {
           icon: 'information-outline', label: `${t('settings.version')} 1.0.0`, color: '#9890A5', type: 'navigate',
-          onPress: () => Alert.alert('ADETİM', 'Sürüm 1.0.0\n\nSağlığınız için özenle tasarlandı ❤️\n\n© 2026 Adetim App'),
+          onPress: () => Alert.alert('ADETİM', t('settings.version_info', { version: '1.0.0' })),
         },
         {
           icon: 'email-outline', label: t('settings.support', 'Destek ekibiyle iletişime geç'), color: '#5B8DEF', type: 'navigate',
-          onPress: () => Linking.openURL('mailto:destek@adetim.app').catch(() => Alert.alert('Hata', 'E-posta uygulaması açılamadı.')),
+          onPress: () => Linking.openURL('mailto:destek@adetim.app').catch(() => Alert.alert(t('settings.error', 'Hata'), t('settings.email_error', 'E-posta uygulaması açılamadı.'))),
         },
         {
           icon: 'shield-check-outline', label: t('settings.privacy'), color: '#6B6580', type: 'navigate',
@@ -283,7 +284,7 @@ export default function SettingsScreen() {
             ADETİM © 2026
           </Text>
           <Text style={[styles.footerText, { color: '#D4A76A' }]}>
-            Sevgiyle yapıldı ❤️
+            {t('settings.made_with_love', 'Sevgiyle yapıldı ❤️')}
           </Text>
         </View>
       </ScrollView>
@@ -387,7 +388,7 @@ export default function SettingsScreen() {
               <Text style={[styles.modalTitle, { color: theme.text }]}>🔒 {t('settings.privacy')}</Text>
               
               <Text style={[styles.privacyText, { color: theme.textSecondary }]}>
-                {`ADETİM Gizlilik Politikası\n\nSon güncelleme: 10 Nisan 2026\n\n1. VERİ TOPLAMA\nADETİM uygulaması, verilerinizi yalnızca cihazınızda saklar. Hiçbir kişisel veri sunucularımıza gönderilmez.\n\n2. VERİ GÜVENLİĞİ\nTüm verileriniz cihazınızda şifrelenmiş olarak saklanır. PIN ve biyometrik kimlik doğrulama ile ek güvenlik sağlanır.\n\n3. ÜÇÜNCÜ TARAF PAYLAŞIMI\nVerileriniz hiçbir üçüncü taraf ile paylaşılmaz.\n\n4. VERİ SİLME\nUygulamayı kaldırdığınızda tüm verileriniz cihazınızdan silinir.\n\n5. ÇEREZLer\nUygulama çerez kullanmaz.\n\n6. İLETİŞİM\nSorularınız için: destek@adetim.app\n\nBu gizlilik politikası zaman zaman güncellenebilir. Güncellemeler uygulama içinde bildirilir.`}
+                {t('settings.privacy_text')}
               </Text>
             </ScrollView>
             <TouchableOpacity style={[styles.modalCloseBtn, { backgroundColor: theme.primary }]} onPress={() => setShowPrivacyModal(false)}>

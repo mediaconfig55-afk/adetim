@@ -26,22 +26,23 @@ export class NotificationService {
 
     const { status: existingStatus } = await Notifications.getPermissionsAsync();
     let finalStatus = existingStatus;
-    
+
     if (existingStatus !== 'granted') {
       const { status } = await Notifications.requestPermissionsAsync();
       finalStatus = status;
     }
-    
+
     if (finalStatus !== 'granted') {
       return false;
     }
 
     if (Platform.OS === 'android') {
-      Notifications.setNotificationChannelAsync('default', {
+      // ✅ DÜZELTME: await eksikti, Promise artık bekleniyor
+      await Notifications.setNotificationChannelAsync('default', {
         name: 'default',
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#FF231F7C',
+        lightColor: '#E8446A',
       });
     }
 
@@ -53,7 +54,7 @@ export class NotificationService {
    */
   static async scheduleCycleNotifications(cycles: Cycle[], settings: Settings) {
     try {
-      // 1. Clear existing scheduled notifications to avoid duplicates
+      // Mevcut planlı bildirimleri temizle
       await Notifications.cancelAllScheduledNotificationsAsync();
 
       if (!settings || !settings.notificationsEnabled || !cycles || cycles.length === 0) {
@@ -66,70 +67,73 @@ export class NotificationService {
       const lastPeriodStart = latestCycle.startDate;
       const avgCycleLength = CycleEngine.calculateAverageCycleLength(cycles) || 28;
 
-      const predictions = {
-        nextPeriodStart: CycleEngine.predictNextPeriod(lastPeriodStart, avgCycleLength),
-      };
+      const nextPeriodStart = CycleEngine.predictNextPeriod(lastPeriodStart, avgCycleLength);
+      if (!nextPeriodStart) return;
 
-      if (!predictions.nextPeriodStart) return;
-
-      const nextPeriodDate = new Date(predictions.nextPeriodStart);
-      const ovulationDateStr = CycleEngine.predictOvulation(predictions.nextPeriodStart, settings.lutealPhaseLength || 14);
+      const nextPeriodDate = new Date(nextPeriodStart);
+      const ovulationDateStr = CycleEngine.predictOvulation(
+        nextPeriodStart,
+        settings.lutealPhaseLength || 14
+      );
       const fertileWindow = CycleEngine.getFertileWindow(ovulationDateStr);
 
-      // Parse reminder time (HH:mm)
+      // Hatırlatma saatini parse et (HH:mm)
       const timeStr = settings.reminderTime || '09:00';
       const [hours, minutes] = timeStr.split(':').map(Number);
-
       if (isNaN(hours) || isNaN(minutes)) return;
 
       const now = new Date();
 
-      // 1. Period Expected Reminder (1 day before)
-      const periodReminderStart = new Date(nextPeriodDate);
-      periodReminderStart.setDate(periodReminderStart.getDate() - 1);
-      periodReminderStart.setHours(hours, minutes, 0, 0);
+      // 1. Adet Yaklaşıyor (1 gün önce)
+      const periodReminderDate = new Date(nextPeriodDate);
+      periodReminderDate.setDate(periodReminderDate.getDate() - 1);
+      periodReminderDate.setHours(hours, minutes, 0, 0);
 
-      if (periodReminderStart > now) {
+      if (periodReminderDate > now) {
         await this.scheduleNotification(
           'period_soon',
           'Adetiniz Yaklaşıyor 🌸',
           'Tahminlerimize göre adet gününüz yarın başlayabilir.',
-          periodReminderStart
+          periodReminderDate
         );
       }
 
-      // 2. Fertile Window Expected Reminder (1 day before)
-      if (fertileWindow && fertileWindow.start) {
+      // 2. Doğurgan Pencere (1 gün önce) — hamilelik hedefi varsa
+      if (fertileWindow?.start && settings.goalType !== 'birth_control') {
         const fertileStartDate = new Date(fertileWindow.start);
-        const fertileReminderStart = new Date(fertileStartDate);
-        fertileReminderStart.setDate(fertileReminderStart.getDate() - 1);
-        fertileReminderStart.setHours(hours, minutes, 0, 0);
+        const fertileReminderDate = new Date(fertileStartDate);
+        fertileReminderDate.setDate(fertileReminderDate.getDate() - 1);
+        fertileReminderDate.setHours(hours, minutes, 0, 0);
 
-        if (fertileReminderStart > now && settings.goalType !== 'birth_control') {
+        if (fertileReminderDate > now) {
           await this.scheduleNotification(
             'fertile_soon',
             'Doğurganlık Penceresi 🌟',
             'Doğurganlık pencereniz yarın başlıyor. Hamilelik planlıyorsanız bu günleri değerlendirin.',
-            fertileReminderStart
+            fertileReminderDate
           );
         }
       }
 
-      // 3. Period Late Reminder (2 days after predicted start)
-      const lateReminderDate = new Date(nextPeriodDate);
-      lateReminderDate.setDate(lateReminderDate.getDate() + 2);
-      lateReminderDate.setHours(hours, minutes, 0, 0);
+      // 3. Gecikme Bildirimi (tahmini tarihten 2 gün sonra)
+      // ✅ DÜZELTME: isCurrentCycleActive mantığı düzeltildi
+      // Aktif döngü = endDate yok = hâlâ bekliyoruz → gecikme bildirimi gönder
+      // Döngü kapanmışsa (endDate var) → adet gelmiş, gecikme bildirimine gerek yok
+      const isCurrentCycleActive = !latestCycle.endDate; // endDate yoksa aktif
 
-      // If there is no active period yet
-      const isCurrentCycleActive = latestCycle.endDate ? false : true;
-      
-      if (lateReminderDate > now && !isCurrentCycleActive) {
-         await this.scheduleNotification(
-           'period_late',
-           'Gecikme Olabilir mi? 🗓️',
-           'Adet gününüz 2 gün gecikmiş görünüyor. Lütfen durumu kaydedin.',
-           lateReminderDate
-         );
+      if (isCurrentCycleActive) {
+        const lateReminderDate = new Date(nextPeriodDate);
+        lateReminderDate.setDate(lateReminderDate.getDate() + 2);
+        lateReminderDate.setHours(hours, minutes, 0, 0);
+
+        if (lateReminderDate > now) {
+          await this.scheduleNotification(
+            'period_late',
+            'Gecikme Olabilir mi? 🗓️',
+            'Adet gününüz 2 gün gecikmiş görünüyor. Lütfen durumu kaydedin.',
+            lateReminderDate
+          );
+        }
       }
     } catch (e) {
       console.warn('Failed to schedule cycle notifications:', e);
@@ -137,7 +141,7 @@ export class NotificationService {
   }
 
   /**
-   * Helper to schedule an individual notification
+   * Helper: Tekil bildirim planla
    */
   private static async scheduleNotification(
     id: string,
@@ -154,8 +158,8 @@ export class NotificationService {
           sound: true,
         },
         trigger: {
-            type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date: triggerDate,
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: triggerDate,
         },
       });
     } catch (e) {

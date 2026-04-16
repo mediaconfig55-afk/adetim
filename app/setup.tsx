@@ -105,7 +105,7 @@ export default function SetupScreen() {
               </LinearGradient>
               <Text style={styles.cardTitle}>{t('setup.last_period')}</Text>
               <Text style={styles.cardSubtitle}>
-                {daysAgo === 0 ? 'Bugün' : `${daysAgo} gün önce`}
+                {daysAgo === 0 ? t('setup.today') : t('setup.days_ago', { count: daysAgo })}
               </Text>
 
               <View style={styles.sliderContainer}>

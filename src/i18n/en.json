@@ -19,7 +19,10 @@
     "get_started": "Get Started",
     "next": "Next",
     "skip": "Skip",
-    "back": "Back"
+    "back": "Back",
+    "nice_to_meet_you": "Nice to meet you!",
+    "how_should_we_call_you": "How should we call you?",
+    "continue": "Continue"
   },
   "setup": {
     "title": "Enter Your Info",
@@ -32,7 +35,9 @@
     "goal_conceive": "Get Pregnant",
     "goal_birth_control": "Birth Control",
     "complete": "Complete",
-    "days": "days"
+    "days": "days",
+    "today": "Today",
+    "days_ago": "{{count}} days ago"
   },
   "tabs": {
     "home": "Home",
@@ -58,7 +63,15 @@
     "phase_follicular": "Follicular Phase",
     "phase_ovulation": "Ovulation Phase",
     "phase_luteal": "Luteal Phase",
-    "quick_log": "Quick Log"
+    "quick_log": "Quick Log",
+    "cycle_timeline": "Cycle Progress",
+    "start_period": "Period Started",
+    "end_period": "Period Ended",
+    "period_active": "Period Ongoing",
+    "period_start_confirm": "Are you sure you want to start your period cycle today?",
+    "period_end_confirm": "Do you want to mark your period as finished?",
+    "yes": "Yes",
+    "no": "No"
   },
   "calendar": {
     "title": "Calendar",
@@ -66,7 +79,14 @@
     "period": "Period",
     "fertile": "Fertile",
     "ovulation": "Ovulation",
-    "predicted": "Predicted"
+    "predicted": "Predicted",
+    "flow_intensity": "Flow Intensity",
+    "mood": "Mood",
+    "symptoms": "Symptoms",
+    "notes": "Notes",
+    "no_log": "No log found for this day",
+    "no_log_hint": "You can add a log from the Log tab ✨",
+    "log_this_day": "Log this day"
   },
   "log": {
     "title": "Daily Log",
@@ -79,14 +99,22 @@
     "flow_very_heavy": "Very Heavy",
     "symptoms": "Symptoms",
     "mood": "Mood",
-    "temperature": "Body Temperature",
+    "temperature": "Body Temperature (BBT)",
+    "temperature_placeholder": "36.5",
     "weight": "Weight",
+    "weight_placeholder": "60",
+    "water": "Water Intake",
+    "water_glasses": "glasses",
+    "water_goal": "Daily Goal",
     "intercourse": "Intercourse",
     "protected": "Protected",
     "medication": "Medication",
     "notes": "Notes",
+    "notes_placeholder": "How are you feeling today?",
     "save": "Save",
-    "saved": "Saved!"
+    "saved": "Saved!",
+    "past_date_warning": "Logging for a past date",
+    "editing_date": "log for"
   },
   "symptoms": {
     "cramps": "Cramps",
@@ -146,7 +174,16 @@
     "longest": "Longest",
     "mood_analysis": "Mood Analysis",
     "symptom_analysis": "Symptom Analysis",
-    "no_data": "Not enough data yet"
+    "no_data": "Not enough data yet",
+    "history": "History",
+    "no_history": "No daily logs yet.",
+    "bbt_chart": "Basal Body Temperature (BBT)",
+    "weight_chart": "Weight Tracking",
+    "water_chart": "Water Intake",
+    "temperature_unit": "°C",
+    "weight_unit": "kg",
+    "water_avg": "Daily Average",
+    "glasses": "glasses"
   },
   "settings": {
     "title": "Settings",
@@ -159,15 +196,34 @@
     "dark_mode": "Dark Mode",
     "language": "Language",
     "units": "Units",
+    "water_goal": "Daily Water Goal",
     "backup": "Backup",
     "backup_data": "Backup Data",
     "restore_data": "Restore Data",
+    "export_report": "Share Doctor Report",
     "about": "About",
     "version": "Version",
     "privacy": "Privacy Policy",
     "rate_app": "Rate App",
     "pin_lock": "PIN Lock",
-    "biometric": "Biometric Lock"
+    "biometric": "Biometric Lock",
+    "support": "Contact Support",
+    "error": "Error",
+    "notification_permission_denied": "Notification permission denied. Please enable it in device settings.",
+    "select_language": "Select language:",
+    "store_error": "Could not open store.",
+    "version_info": "Version {{version}}\n\nDesigned with care for your health ❤️\n\n© 2026 Adetim App",
+    "email_error": "Could not open email app.",
+    "made_with_love": "Made with love ❤️",
+    "privacy_text": "ADETİM Privacy Policy\n\nLast updated: April 10, 2026\n\n1. DATA COLLECTION\nThe ADETİM app stores your data only on your device. No personal data is sent to our servers.\n\n2. DATA SECURITY\nAll your data is stored encrypted on your device. Additional security is provided through PIN and biometric authentication.\n\n3. THIRD-PARTY SHARING\nYour data is never shared with any third party.\n\n4. DATA DELETION\nWhen you uninstall the app, all your data is deleted from your device.\n\n5. COOKIES\nThe app does not use cookies.\n\n6. CONTACT\nFor questions: destek@adetim.app\n\nThis privacy policy may be updated from time to time. Updates will be notified within the app."
+  },
+  "security": {
+    "enter_pin": "Enter PIN",
+    "enter_new_pin": "Set New PIN",
+    "confirm_pin": "Confirm PIN",
+    "enable_pin_first": "You need to enable PIN lock first.",
+    "verify_to_enable": "Verify to enable",
+    "biometric_not_supported": "Biometric authentication is not supported or not enrolled on this device."
   },
   "common": {
     "cancel": "Cancel",
@@ -178,6 +234,22 @@
     "done": "Done",
     "loading": "Loading...",
     "error": "Error",
-    "success": "Success"
+    "success": "Success",
+    "back": "Back",
+    "close": "Close",
+    "share": "Share",
+    "days": "days"
+  },
+  "report": {
+    "title": "Cycle Report",
+    "generated": "Generated by ADETİM",
+    "date": "Report Date",
+    "avg_cycle": "Average Cycle",
+    "avg_period": "Average Period",
+    "total_cycles": "Total Cycles",
+    "last_period": "Last Period",
+    "days_unit": "days",
+    "share_error": "Could not share report.",
+    "no_data": "Not enough data to share yet. Start logging your cycles."
   }
 }

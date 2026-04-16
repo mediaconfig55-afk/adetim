@@ -82,7 +82,7 @@ export default function SplashIndex() {
     }, 2500);
 
     return () => clearTimeout(timer);
-  }, []);
+  }, [navigate]); // ✅ DÜZELTME: navigate bağımlılığı eklendi
 
   const logoAnimStyle = useAnimatedStyle(() => ({
     opacity: logoOpacity.value,

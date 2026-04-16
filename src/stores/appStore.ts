@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createMMKV } from 'react-native-mmkv';
 import { Settings, DEFAULT_SETTINGS, Cycle, DailyLog } from '../types/cycle';
 import { NotificationService } from '../services/NotificationService';
+import { todayStr, daysBetween } from '../services/CycleEngine';
 
 let storage: ReturnType<typeof createMMKV>;
 try {
@@ -29,6 +30,8 @@ interface AppState {
   cycles: Cycle[];
   addCycle: (cycle: Cycle) => void;
   updateCycle: (id: string, partial: Partial<Cycle>) => void;
+  startPeriod: () => void;
+  endPeriod: () => void;
 
   // Daily Logs
   dailyLogs: Record<string, DailyLog>;
@@ -49,6 +52,17 @@ interface AppState {
 }
 
 const STORAGE_KEY = '@adetim/app_data';
+
+// Bildirim schedule'ını debounce et — hızlı ardışık kayıtlarda birbirini iptal etmeyi önle
+let notifDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+function scheduleNotificationsDebounced(cycles: Cycle[], settings: Settings) {
+  if (notifDebounceTimer) clearTimeout(notifDebounceTimer);
+  notifDebounceTimer = setTimeout(() => {
+    NotificationService.scheduleCycleNotifications(cycles, settings).catch(
+      (e) => console.warn('Notification schedule error:', e)
+    );
+  }, 500);
+}
 
 export const useAppStore = create<AppState>((set, get) => ({
   settings: DEFAULT_SETTINGS,
@@ -82,9 +96,65 @@ export const useAppStore = create<AppState>((set, get) => ({
     get().saveData();
   },
 
+  // Yeni döngü başlat (adet başladı)
+  startPeriod: () => {
+    const today = todayStr();
+    const state = get();
+
+    // Eğer halihazırda aktif (endDate'siz) döngü varsa, önce onu kapat
+    const activeCycle = state.cycles.find((c) => !c.endDate);
+    if (activeCycle) {
+      const len = daysBetween(activeCycle.startDate, today);
+      set((s) => ({
+        cycles: s.cycles.map((c) =>
+          c.id === activeCycle.id
+            ? { ...c, endDate: today, length: len > 0 ? len : 1 }
+            : c
+        ),
+      }));
+    }
+
+    // Yeni döngü oluştur
+    const newCycle: Cycle = {
+      id: `cycle_${Date.now()}`,
+      startDate: today,
+      createdAt: new Date().toISOString(),
+    };
+
+    set((s) => ({
+      cycles: [...s.cycles, newCycle],
+      settings: { ...s.settings, lastPeriodDate: today },
+    }));
+    get().saveData();
+  },
+
+  // Aktif döngünün adet fazını bitir (adet bitti)
+  endPeriod: () => {
+    const today = todayStr();
+    const state = get();
+    const activeCycle = state.cycles.find((c) => !c.endDate);
+    if (!activeCycle) return;
+
+    const periodLen = daysBetween(activeCycle.startDate, today);
+    set((s) => ({
+      cycles: s.cycles.map((c) =>
+        c.id === activeCycle.id
+          ? { ...c, periodLength: periodLen > 0 ? periodLen : 1 }
+          : c
+      ),
+    }));
+    get().saveData();
+  },
+
   setDailyLog: (date, log) => {
+    // Aktif döngü ile ilişkilendir
+    const activeCycle = get().cycles.find((c) => !c.endDate);
+    const enrichedLog: DailyLog = {
+      ...log,
+      cycleId: log.cycleId || activeCycle?.id,
+    };
     set((state) => ({
-      dailyLogs: { ...state.dailyLogs, [date]: log },
+      dailyLogs: { ...state.dailyLogs, [date]: enrichedLog },
     }));
     get().saveData();
   },
@@ -131,9 +201,9 @@ export const useAppStore = create<AppState>((set, get) => ({
         dailyLogs: state.dailyLogs,
       };
       storage.set(STORAGE_KEY, JSON.stringify(data));
-      
-      // Update notifications whenever data is saved
-      await NotificationService.scheduleCycleNotifications(state.cycles, state.settings);
+
+      // Bildirimleri debounce ile güncelle — hızlı ardışık kayıtlar schedule'ı bozmaz
+      scheduleNotificationsDebounced(state.cycles, state.settings);
     } catch (e) {
       console.error('Failed to save data:', e);
     }

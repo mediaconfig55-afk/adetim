@@ -6,6 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   Dimensions,
+  Alert,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useRouter } from 'expo-router';
@@ -21,7 +22,6 @@ import Animated, {
   withTiming,
   withSequence,
   Easing,
-  interpolate,
 } from 'react-native-reanimated';
 import { useAppStore } from '../../src/stores/appStore';
 import { getActiveTheme, CyclePhaseColors } from '../../src/themes';
@@ -40,11 +40,14 @@ export default function HomeScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  
+
   const settings = useAppStore((s) => s.settings);
   const isDarkMode = useAppStore((s) => s.isDarkMode);
+  const cycles = useAppStore((s) => s.cycles);
   const setDailyLog = useAppStore((s) => s.setDailyLog);
   const getDailyLog = useAppStore((s) => s.getDailyLog);
+  const startPeriod = useAppStore((s) => s.startPeriod);
+  const endPeriod = useAppStore((s) => s.endPeriod);
   const theme = getActiveTheme(isDarkMode, settings?.theme || 'default');
 
   const lastPeriodDate = settings.lastPeriodDate || todayStr();
@@ -52,29 +55,55 @@ export default function HomeScreen() {
   const avgPeriodLength = settings.defaultPeriodLength;
   const lutealPhase = settings.lutealPhaseLength;
 
-  const cycleDay = useMemo(() =>
-    getCurrentCycleDay(lastPeriodDate, avgCycleLength), [lastPeriodDate, avgCycleLength]
+  // Aktif döngü var mı? (endDate olmayan)
+  const activeCycle = cycles.find((c) => !c.endDate);
+  const isPeriodActive = !!activeCycle;
+
+  const cycleDay = useMemo(
+    () => getCurrentCycleDay(lastPeriodDate, avgCycleLength),
+    [lastPeriodDate, avgCycleLength]
   );
 
-  const daysUntilPeriod = useMemo(() =>
-    daysUntilNextPeriod(lastPeriodDate, avgCycleLength), [lastPeriodDate, avgCycleLength]
+  const daysUntilPeriod = useMemo(
+    () => daysUntilNextPeriod(lastPeriodDate, avgCycleLength),
+    [lastPeriodDate, avgCycleLength]
   );
 
-  const daysUntilOvulation = useMemo(() =>
-    daysUntilNextOvulation(lastPeriodDate, avgCycleLength, lutealPhase),
+  const daysUntilOvulation = useMemo(
+    () => daysUntilNextOvulation(lastPeriodDate, avgCycleLength, lutealPhase),
     [lastPeriodDate, avgCycleLength, lutealPhase]
   );
 
-  const currentPhase = useMemo(() =>
-    getCyclePhase(todayStr(), lastPeriodDate, avgPeriodLength, avgCycleLength, lutealPhase),
+  const currentPhase = useMemo(
+    () => getCyclePhase(todayStr(), lastPeriodDate, avgPeriodLength, avgCycleLength, lutealPhase),
     [lastPeriodDate, avgPeriodLength, avgCycleLength, lutealPhase]
   );
 
   const phaseConfig = {
-    menstrual: { color: CyclePhaseColors.period, icon: 'water' as const, gradient: ['#FF2A5F', '#C03055'] as [string, string], title: t('home.phase_menstrual') },
-    follicular: { color: '#26D9B0', icon: 'flower-tulip' as const, gradient: ['#17EAD9', '#1BA88A'] as [string, string], title: t('home.phase_follicular') },
-    ovulation: { color: '#5B8DEF', icon: 'star-four-points' as const, gradient: ['#6078EA', '#4070D0'] as [string, string], title: t('home.phase_ovulation') },
-    luteal: { color: CyclePhaseColors.luteal, icon: 'moon-waning-crescent' as const, gradient: ['#B86FEA', '#8B5CC5'] as [string, string], title: t('home.phase_luteal') },
+    menstrual: {
+      color: CyclePhaseColors.period,
+      icon: 'water' as const,
+      gradient: ['#FF2A5F', '#C03055'] as [string, string],
+      title: t('home.phase_menstrual'),
+    },
+    follicular: {
+      color: '#26D9B0',
+      icon: 'flower-tulip' as const,
+      gradient: ['#17EAD9', '#1BA88A'] as [string, string],
+      title: t('home.phase_follicular'),
+    },
+    ovulation: {
+      color: '#5B8DEF',
+      icon: 'star-four-points' as const,
+      gradient: ['#6078EA', '#4070D0'] as [string, string],
+      title: t('home.phase_ovulation'),
+    },
+    luteal: {
+      color: CyclePhaseColors.luteal,
+      icon: 'moon-waning-crescent' as const,
+      gradient: ['#B86FEA', '#8B5CC5'] as [string, string],
+      title: t('home.phase_luteal'),
+    },
   };
 
   const phase = phaseConfig[currentPhase];
@@ -102,7 +131,7 @@ export default function HomeScreen() {
   const animatedPulse = useAnimatedStyle(() => ({
     transform: [{ scale: pulseAnim.value }],
   }));
-  
+
   const animatedRotate = useAnimatedStyle(() => ({
     transform: [{ rotate: `${rotateAnim.value}deg` }],
   }));
@@ -114,10 +143,7 @@ export default function HomeScreen() {
     else if (hour < 18) text = t('home.good_afternoon');
     else text = t('home.good_evening');
 
-    if (settings?.userName) {
-      return `${text}, ${settings.userName} ✨`;
-    }
-    return `${text} ✨`;
+    return settings?.userName ? `${text}, ${settings.userName} ✨` : `${text} ✨`;
   };
 
   const handleQuickLog = (type: string) => {
@@ -125,13 +151,14 @@ export default function HomeScreen() {
     router.push(`/(tabs)/log?type=${type}`);
   };
 
+  // ✅ DÜZELTME: cycleId artık aktif döngüye bağlanıyor
   const handleQuickFlow = () => {
     try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch (e) {}
     const today = todayStr();
     const existingLog = getDailyLog(today);
     const currentFlow = existingLog?.flow || 0;
-    const nextFlow = currentFlow >= 5 ? 0 : (currentFlow + 1) as 0 | 1 | 2 | 3 | 4 | 5;
-    
+    const nextFlow = currentFlow >= 5 ? 0 : ((currentFlow + 1) as 0 | 1 | 2 | 3 | 4 | 5);
+
     setDailyLog(today, {
       id: today,
       date: today,
@@ -139,8 +166,48 @@ export default function HomeScreen() {
       moods: existingLog?.moods || [],
       symptoms: existingLog?.symptoms || [],
       notes: existingLog?.notes || '',
+      waterGlasses: existingLog?.waterGlasses,
+      temperature: existingLog?.temperature,
+      weight: existingLog?.weight,
       createdAt: existingLog?.createdAt || new Date().toISOString(),
+      // cycleId store tarafında otomatik ekleniyor (setDailyLog içinde)
     });
+  };
+
+  const handleStartPeriod = () => {
+    try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy); } catch (e) {}
+    Alert.alert(
+      t('home.start_period'),
+      t('home.period_start_confirm'),
+      [
+        { text: t('home.no'), style: 'cancel' },
+        {
+          text: t('home.yes'),
+          onPress: () => {
+            startPeriod();
+            try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch (e) {}
+          },
+        },
+      ]
+    );
+  };
+
+  const handleEndPeriod = () => {
+    try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch (e) {}
+    Alert.alert(
+      t('home.end_period'),
+      t('home.period_end_confirm'),
+      [
+        { text: t('home.no'), style: 'cancel' },
+        {
+          text: t('home.yes'),
+          onPress: () => {
+            endPeriod();
+            try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch (e) {}
+          },
+        },
+      ]
+    );
   };
 
   return (
@@ -151,38 +218,57 @@ export default function HomeScreen() {
       >
         {/* VIP Gradient Header */}
         <LinearGradient
-          colors={isDarkMode ? ['#1A1525', '#2A2038', theme.background] : [phase.gradient[0] + '33', phase.gradient[1] + '11', theme.background]}
+          colors={
+            isDarkMode
+              ? ['#1A1525', '#2A2038', theme.background]
+              : [phase.gradient[0] + '33', phase.gradient[1] + '11', theme.background]
+          }
           locations={[0, 0.4, 0.8]}
           style={[styles.headerGradient, { paddingTop: insets.top + 20 }]}
         >
           <Animated.View entering={FadeInDown.delay(100)} style={styles.topBar}>
             <View>
               <Text style={[styles.dateText, { color: theme.textSecondary }]}>
-                {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
+                {new Date().toLocaleDateString(undefined, {
+                  weekday: 'long',
+                  month: 'long',
+                  day: 'numeric',
+                })}
               </Text>
               <Text style={[styles.greeting, { color: theme.text }]}>{getGreeting()}</Text>
             </View>
-            <TouchableOpacity onPress={() => router.push('/(tabs)/settings')} style={[styles.headerIconBtn, { backgroundColor: theme.surface }]}>
+            <TouchableOpacity
+              onPress={() => router.push('/(tabs)/settings')}
+              style={[styles.headerIconBtn, { backgroundColor: theme.surface }]}
+            >
               <MaterialCommunityIcons name="cog-outline" size={24} color={theme.textSecondary} />
             </TouchableOpacity>
           </Animated.View>
 
-          {/* Central Circular VIP Progress */}
-          <Animated.View entering={FadeInUp.delay(200).springify().damping(18)} style={styles.ringWrapper}>
-            <Animated.View style={[styles.glowRing, animatedPulse, { backgroundColor: phase.gradient[0] + '33' }]} />
-            <Animated.View style={[styles.rotatingRing, animatedRotate, { borderTopColor: phase.color }]} />
-            
+          {/* Merkezi Dairesel İlerleme */}
+          <Animated.View
+            entering={FadeInUp.delay(200).springify().damping(18)}
+            style={styles.ringWrapper}
+          >
+            <Animated.View
+              style={[styles.glowRing, animatedPulse, { backgroundColor: phase.gradient[0] + '33' }]}
+            />
+            <Animated.View
+              style={[styles.rotatingRing, animatedRotate, { borderTopColor: phase.color }]}
+            />
             <LinearGradient
               colors={phase.gradient}
-              start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
               style={styles.ringOuter}
             >
               <View style={[styles.ringInner, { backgroundColor: isDarkMode ? '#1A1829' : '#FFFFFF' }]}>
                 <View style={styles.cycleDayContainer}>
                   <Text style={[styles.ringNumber, { color: phase.color }]}>{cycleDay}</Text>
-                  <Text style={[styles.ringLabel, { color: theme.textSecondary }]}>{t('home.cycle_day')}</Text>
+                  <Text style={[styles.ringLabel, { color: theme.textSecondary }]}>
+                    {t('home.cycle_day')}
+                  </Text>
                 </View>
-                
                 <View style={[styles.phaseChip, { backgroundColor: phase.color + '20' }]}>
                   <MaterialCommunityIcons name={phase.icon} size={14} color={phase.color} />
                   <Text style={[styles.phaseChipText, { color: phase.color }]}>{phase.title}</Text>
@@ -191,28 +277,50 @@ export default function HomeScreen() {
             </LinearGradient>
           </Animated.View>
 
-          {/* Glassy Floating Cards */}
+          {/* Cam Kartlar */}
           <View style={styles.glassRow}>
             <Animated.View entering={FadeInDown.delay(300)} style={styles.glassCardWrapper}>
-              <LinearGradient colors={[theme.surface + 'DD', theme.surface + '88']} style={[styles.glassCard, { borderColor: theme.border }]}>
+              <LinearGradient
+                colors={[theme.surface + 'DD', theme.surface + '88']}
+                style={[styles.glassCard, { borderColor: theme.border }]}
+              >
                 <View style={[styles.glassIcon, { backgroundColor: theme.primary + '20' }]}>
                   <MaterialCommunityIcons name="water-outline" size={22} color={theme.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.glassValue, { color: theme.text }]} numberOfLines={1} adjustsFontSizeToFit>{daysUntilPeriod}</Text>
-                  <Text style={[styles.glassLabel, { color: theme.textSecondary }]} numberOfLines={2}>{t('home.days_until_period')}</Text>
+                  <Text
+                    style={[styles.glassValue, { color: theme.text }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    {daysUntilPeriod}
+                  </Text>
+                  <Text style={[styles.glassLabel, { color: theme.textSecondary }]} numberOfLines={2}>
+                    {t('home.days_until_period')}
+                  </Text>
                 </View>
               </LinearGradient>
             </Animated.View>
 
             <Animated.View entering={FadeInDown.delay(400)} style={styles.glassCardWrapper}>
-              <LinearGradient colors={[theme.surface + 'DD', theme.surface + '88']} style={[styles.glassCard, { borderColor: theme.border }]}>
+              <LinearGradient
+                colors={[theme.surface + 'DD', theme.surface + '88']}
+                style={[styles.glassCard, { borderColor: theme.border }]}
+              >
                 <View style={[styles.glassIcon, { backgroundColor: '#17EAD920' }]}>
                   <MaterialCommunityIcons name="heart-outline" size={22} color="#17EAD9" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.glassValue, { color: theme.text }]} numberOfLines={1} adjustsFontSizeToFit>{daysUntilOvulation}</Text>
-                  <Text style={[styles.glassLabel, { color: theme.textSecondary }]} numberOfLines={2}>{t('home.days_until_ovulation')}</Text>
+                  <Text
+                    style={[styles.glassValue, { color: theme.text }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    {daysUntilOvulation}
+                  </Text>
+                  <Text style={[styles.glassLabel, { color: theme.textSecondary }]} numberOfLines={2}>
+                    {t('home.days_until_ovulation')}
+                  </Text>
                 </View>
               </LinearGradient>
             </Animated.View>
@@ -220,59 +328,135 @@ export default function HomeScreen() {
         </LinearGradient>
 
         <View style={styles.mainContent}>
-          {/* Quick Actions (Glassmorphism inspired) */}
+          {/* ✅ YENİ: Döngü Başlat / Bitir Butonu */}
+          <Animated.View entering={FadeInDown.delay(450)} style={styles.periodButtonRow}>
+            {isPeriodActive ? (
+              <TouchableOpacity
+                style={[styles.periodButton, { backgroundColor: '#FF2A5F' }]}
+                onPress={handleEndPeriod}
+                activeOpacity={0.8}
+              >
+                <MaterialCommunityIcons name="water-off" size={20} color="#FFF" />
+                <Text style={styles.periodButtonText}>{t('home.end_period')}</Text>
+                <View style={[styles.periodActiveBadge, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
+                  <Text style={styles.periodActiveBadgeText}>{t('home.period_active')}</Text>
+                </View>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={[styles.periodButton, { backgroundColor: theme.primary }]}
+                onPress={handleStartPeriod}
+                activeOpacity={0.8}
+              >
+                <MaterialCommunityIcons name="water" size={20} color="#FFF" />
+                <Text style={styles.periodButtonText}>{t('home.start_period')}</Text>
+              </TouchableOpacity>
+            )}
+          </Animated.View>
+
+          {/* Hızlı Kayıt */}
           <Animated.View entering={FadeInDown.delay(500)}>
             <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('home.quick_log')}</Text>
-            
             <View style={styles.quickGrid}>
               {[
-                { icon: 'water-plus' as const, label: t('log.flow'), color: theme.primary, action: 'flow', gradient: [theme.primary + '20', theme.primary + '05'] },
-                { icon: 'emoticon-happy-outline' as const, label: t('log.mood'), color: '#D4A76A', action: 'mood', gradient: ['#D4A76A20', '#D4A76A05'] },
-                { icon: 'clipboard-pulse-outline' as const, label: t('log.symptoms'), color: '#26D9B0', action: 'symptoms', gradient: ['#26D9B020', '#26D9B005'] },
-                { icon: 'fountain-pen' as const, label: t('log.notes'), color: '#B47AEA', action: 'notes', gradient: ['#B47AEA20', '#B47AEA05'] },
+                {
+                  icon: 'water-plus' as const,
+                  label: t('log.flow'),
+                  color: theme.primary,
+                  action: 'flow',
+                  gradient: [theme.primary + '20', theme.primary + '05'] as [string, string],
+                },
+                {
+                  icon: 'emoticon-happy-outline' as const,
+                  label: t('log.mood'),
+                  color: '#D4A76A',
+                  action: 'mood',
+                  gradient: ['#D4A76A20', '#D4A76A05'] as [string, string],
+                },
+                {
+                  icon: 'clipboard-pulse-outline' as const,
+                  label: t('log.symptoms'),
+                  color: '#26D9B0',
+                  action: 'symptoms',
+                  gradient: ['#26D9B020', '#26D9B005'] as [string, string],
+                },
+                {
+                  icon: 'fountain-pen' as const,
+                  label: t('log.notes'),
+                  color: '#B47AEA',
+                  action: 'notes',
+                  gradient: ['#B47AEA20', '#B47AEA05'] as [string, string],
+                },
               ].map((item, i) => (
                 <TouchableOpacity
                   key={i}
-                  style={[styles.quickBtnWrapper, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                  style={[
+                    styles.quickBtnWrapper,
+                    { backgroundColor: theme.surface, borderColor: theme.border },
+                  ]}
                   activeOpacity={0.7}
-                  onPress={() => item.action === 'flow' ? handleQuickFlow() : handleQuickLog(item.action)}
+                  onPress={() =>
+                    item.action === 'flow' ? handleQuickFlow() : handleQuickLog(item.action)
+                  }
                 >
-                  <LinearGradient colors={item.gradient as [string, string]} style={styles.quickIconBg}>
+                  <LinearGradient colors={item.gradient} style={styles.quickIconBg}>
                     <MaterialCommunityIcons name={item.icon} size={26} color={item.color} />
                   </LinearGradient>
-                  <Text style={[styles.quickBtnLabel, { color: theme.text, flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>{item.label}</Text>
+                  <Text
+                    style={[styles.quickBtnLabel, { color: theme.text, flex: 1 }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    {item.label}
+                  </Text>
                 </TouchableOpacity>
               ))}
             </View>
           </Animated.View>
 
-          {/* Elegant Cycle Timeline */}
+          {/* Döngü İlerleme */}
           <Animated.View entering={FadeInDown.delay(600)} style={{ marginTop: 30 }}>
-             <View style={[styles.timelineCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-               <View style={styles.timelineHeader}>
-                 <View style={styles.timelineTitleRow}>
-                   <MaterialCommunityIcons name="history" size={20} color={theme.textSecondary} />
-                   <Text style={[styles.timelineTitle, { color: theme.text }]}>Döngü Süreci</Text>
-                 </View>
-                 <Text style={[styles.timelinePercent, { color: phase.color }]}>{Math.round(progress * 100)}%</Text>
-               </View>
+            <View
+              style={[styles.timelineCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            >
+              <View style={styles.timelineHeader}>
+                <View style={styles.timelineTitleRow}>
+                  <MaterialCommunityIcons name="history" size={20} color={theme.textSecondary} />
+                  <Text style={[styles.timelineTitle, { color: theme.text }]}>
+                    {t('home.cycle_timeline')}
+                  </Text>
+                </View>
+                <Text style={[styles.timelinePercent, { color: phase.color }]}>
+                  {Math.round(progress * 100)}%
+                </Text>
+              </View>
 
-               <View style={styles.progressBarWrapper}>
-                 <View style={[styles.progressBarBg, { backgroundColor: isDarkMode ? '#2A2038' : '#F0F0F0' }]}>
-                   <LinearGradient
-                     colors={phase.gradient}
-                     start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-                     style={[styles.progressBarFill, { width: `${Math.min(progress * 100, 100)}%` }]}
-                   />
-                 </View>
-                 
-                 <View style={styles.progressMarkers}>
-                   <Text style={[styles.progressPin, { color: theme.textTertiary }]}>1</Text>
-                   <MaterialCommunityIcons name="circle-medium" size={12} color={theme.textTertiary} />
-                   <Text style={[styles.progressPin, { color: theme.textTertiary }]}>{avgCycleLength}</Text>
-                 </View>
-               </View>
-             </View>
+              <View style={styles.progressBarWrapper}>
+                <View
+                  style={[
+                    styles.progressBarBg,
+                    { backgroundColor: isDarkMode ? '#2A2038' : '#F0F0F0' },
+                  ]}
+                >
+                  <LinearGradient
+                    colors={phase.gradient}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={[
+                      styles.progressBarFill,
+                      { width: `${Math.min(progress * 100, 100)}%` },
+                    ]}
+                  />
+                </View>
+                <View style={styles.progressMarkers}>
+                  <Text style={[styles.progressPin, { color: theme.textTertiary }]}>1</Text>
+                  <MaterialCommunityIcons name="circle-medium" size={12} color={theme.textTertiary} />
+                  <Text style={[styles.progressPin, { color: theme.textTertiary }]}>
+                    {avgCycleLength}
+                  </Text>
+                </View>
+              </View>
+            </View>
           </Animated.View>
         </View>
       </ScrollView>
@@ -303,11 +487,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     marginBottom: 4,
   },
-  greeting: {
-    fontSize: 26,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-  },
+  greeting: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
   headerIconBtn: {
     width: 44,
     height: 44,
@@ -360,22 +540,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  cycleDayContainer: {
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  ringNumber: {
-    fontSize: 72,
-    fontWeight: '800',
-    lineHeight: 80,
-    letterSpacing: -2,
-  },
-  ringLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
+  cycleDayContainer: { alignItems: 'center', marginBottom: 10 },
+  ringNumber: { fontSize: 72, fontWeight: '800', lineHeight: 80, letterSpacing: -2 },
+  ringLabel: { fontSize: 14, fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase' },
   phaseChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -384,16 +551,8 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     gap: 6,
   },
-  phaseChipText: {
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  glassRow: {
-    flexDirection: 'row',
-    paddingHorizontal: 20,
-    gap: 12,
-  },
+  phaseChipText: { fontSize: 13, fontWeight: '700', letterSpacing: 0.5 },
+  glassRow: { flexDirection: 'row', paddingHorizontal: 20, gap: 12 },
   glassCardWrapper: { flex: 1 },
   glassCard: {
     flexDirection: 'row',
@@ -410,25 +569,34 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  glassValue: {
-    fontSize: 22,
-    fontWeight: '800',
-    marginBottom: 2,
+  glassValue: { fontSize: 22, fontWeight: '800', marginBottom: 2 },
+  glassLabel: { fontSize: 11, fontWeight: '600' },
+  mainContent: { paddingHorizontal: 24, paddingTop: 24 },
+  // Period Button
+  periodButtonRow: { marginBottom: 20 },
+  periodButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingVertical: 16,
+    borderRadius: 20,
+    shadowColor: '#FF2A5F',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 6,
   },
-  glassLabel: {
-    fontSize: 11,
-    fontWeight: '600',
+  periodButtonText: { fontSize: 16, fontWeight: '700', color: '#FFF' },
+  periodActiveBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 10,
+    marginLeft: 4,
   },
-  mainContent: {
-    paddingHorizontal: 24,
-    paddingTop: 24,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    marginBottom: 16,
-    letterSpacing: 0.3,
-  },
+  periodActiveBadgeText: { fontSize: 11, fontWeight: '600', color: '#FFF' },
+  // Quick Actions
+  sectionTitle: { fontSize: 18, fontWeight: '700', marginBottom: 16, letterSpacing: 0.3 },
   quickGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -451,56 +619,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  quickBtnLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  timelineCard: {
-    borderRadius: 24,
-    padding: 20,
-    borderWidth: 1,
-  },
+  quickBtnLabel: { fontSize: 14, fontWeight: '600' },
+  // Timeline
+  timelineCard: { borderRadius: 24, padding: 20, borderWidth: 1 },
   timelineHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 20,
   },
-  timelineTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  timelineTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  timelinePercent: {
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  progressBarWrapper: {
-    width: '100%',
-  },
-  progressBarBg: {
-    height: 12,
-    borderRadius: 6,
-    overflow: 'hidden',
-    marginBottom: 8,
-  },
-  progressBarFill: {
-    height: '100%',
-    borderRadius: 6,
-  },
+  timelineTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  timelineTitle: { fontSize: 16, fontWeight: '700' },
+  timelinePercent: { fontSize: 16, fontWeight: '800' },
+  progressBarWrapper: { width: '100%' },
+  progressBarBg: { height: 12, borderRadius: 6, overflow: 'hidden', marginBottom: 8 },
+  progressBarFill: { height: '100%', borderRadius: 6 },
   progressMarkers: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 2,
   },
-  progressPin: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
+  progressPin: { fontSize: 12, fontWeight: '700' },
 });
-

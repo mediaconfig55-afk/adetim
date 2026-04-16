@@ -1,39 +1,35 @@
-import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal } from 'react-native';
+import React, { useMemo, useState, useCallback } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+  Modal,
+  Dimensions,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useAppStore } from '../../src/stores/appStore';
-import { getActiveTheme, LightTheme, DarkTheme, VIPColors, CyclePhaseColors } from '../../src/themes';
+import { getActiveTheme, CyclePhaseColors } from '../../src/themes';
 import { getMonthCycleDays, todayStr } from '../../src/services/CycleEngine';
+import { MOOD_EMOJIS } from '../../src/constants/moods';
+import { SYMPTOM_ICONS } from '../../src/constants/symptoms';
+import { MoodType, SymptomType, FlowIntensity } from '../../src/types/cycle';
 
-const DAYS_TR = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
-const MONTHS_TR = [
-  'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
-  'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık',
-];
+const { width } = Dimensions.get('window');
+const DAY_SIZE = (width - 32) / 7; // 7 sütun, 16px padding her taraftan
 
-const MOOD_EMOJIS: Record<string, string> = {
-  happy: '😊', calm: '😌', energetic: '⚡', playful: '🤗', grateful: '🙏',
-  sad: '😢', anxious: '😰', irritable: '😤', moody: '😑', sensitive: '🥺',
-  stressed: '😫', tired: '😴', confused: '😵‍💫', angry: '😡', hopeful: '🌟',
-};
-
-const SYMPTOM_ICONS: Record<string, string> = {
-  cramps: '🤕', headache: '🤯', backache: '💢', bloating: '🫃',
-  nausea: '🤢', fatigue: '😩', acne: '😤', breast_tenderness: '💗',
-  insomnia: '🌙', hot_flashes: '🔥', dizziness: '💫', constipation: '🚽',
-  diarrhea: '💨', appetite_change: '🍽️', joint_pain: '🦴', muscle_pain: '💪',
-  hair_loss: '💇‍♀️', dry_skin: '🧴', abdominal_pain: '😖', migraine: '🧠',
-  leg_cramps: '🦵', swelling: '🫧', spotting: '🩸', heavy_bleeding: '🩸',
-  clots: '🟤', pelvic_pain: '😣', lower_back_pain: '🔙', food_cravings: '🍫',
-  weight_gain: '⚖️', mood_swings: '🎭',
-};
+const FLOW_LABELS_KEY = ['log.flow_none', 'log.flow_spotting', 'log.flow_light', 'log.flow_medium', 'log.flow_heavy', 'log.flow_very_heavy'];
+const FLOW_COLORS = ['#9890A5', '#FCA5A5', '#F87171', '#E8446A', '#C03055', '#991B1B'];
 
 export default function CalendarScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const settings = useAppStore((s) => s.settings);
   const isDarkMode = useAppStore((s) => s.isDarkMode);
@@ -43,12 +39,28 @@ export default function CalendarScreen() {
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth());
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const todayDate = todayStr();
 
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [modalVisible, setModalVisible] = useState(false);
-
   const lastPeriodDate = settings.lastPeriodDate || todayDate;
+
+  // i18n gün başlıkları
+  const dayHeaders = useMemo(() => {
+    const lang = i18n.language;
+    if (lang === 'en') return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+  }, [i18n.language]);
+
+  // i18n ay isimleri
+  const monthNames = useMemo(() => {
+    const lang = i18n.language;
+    if (lang === 'en') {
+      return ['January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'];
+    }
+    return ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
+      'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+  }, [i18n.language]);
 
   const cycleDays = useMemo(() =>
     getMonthCycleDays(year, month, lastPeriodDate, settings.defaultCycleLength, settings.defaultPeriodLength, settings.lutealPhaseLength),
@@ -69,130 +81,108 @@ export default function CalendarScreen() {
   };
   const goToday = () => { setYear(today.getFullYear()); setMonth(today.getMonth()); };
 
-  const getDayColor = (dayIndex: number, dateStr: string) => {
-    const log = dailyLogs[dateStr];
-    if (log && log.flow && log.flow > 0) {
-      return CyclePhaseColors.period;
-    }
+  const getDayColor = (dayIndex: number) => {
     const cd = cycleDays[dayIndex];
-    if (!cd) return 'transparent';
-    if (cd.isPeriod) return CyclePhaseColors.period;
+    if (!cd) return null;
     if (cd.isOvulation) return CyclePhaseColors.ovulation;
+    if (cd.isPeriod) return CyclePhaseColors.period;
     if (cd.isFertile) return CyclePhaseColors.fertile;
-    return 'transparent';
+    return null;
   };
 
-  const hasMoodRecorded = (dateStr: string) => {
-    const log = dailyLogs[dateStr];
-    return log && log.moods && log.moods.length > 0;
-  };
+  const formatDateStr = (dayNum: number) =>
+    `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
 
-  const hasLogData = (dateStr: string) => {
-    const log = dailyLogs[dateStr];
-    if (!log) return false;
-    return (log.flow && log.flow > 0) || (log.moods && log.moods.length > 0) || (log.symptoms && log.symptoms.length > 0) || (log.notes && log.notes.length > 0);
-  };
+  const handleDayPress = useCallback((dateStr: string) => {
+    setSelectedDay(dateStr);
+  }, []);
 
-  const handleDayPress = (dateStr: string) => {
-    setSelectedDate(dateStr);
-    setModalVisible(true);
-  };
-
-  const selectedLog = selectedDate ? dailyLogs[selectedDate] : null;
-  const flowLabels = ['Yok', 'Lekelenme', 'Hafif', 'Orta', 'Yoğun', 'Çok Yoğun'];
-
-  const formatModalDate = (dateStr: string) => {
-    try {
-      const d = new Date(dateStr);
-      return `${d.getDate()} ${MONTHS_TR[d.getMonth()]} ${d.getFullYear()}`;
-    } catch (e) {
-      return dateStr;
+  const handleLogDay = useCallback(() => {
+    if (selectedDay) {
+      setSelectedDay(null);
+      router.push(`/(tabs)/log?date=${selectedDay}`);
     }
-  };
+  }, [selectedDay, router]);
+
+  const selectedLog = selectedDay ? dailyLogs[selectedDay] : null;
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background, paddingTop: insets.top + 10 }]}>
-      {/* Header */}
-      <Animated.View entering={FadeInDown.delay(100)}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <ScrollView
+        contentContainerStyle={{ paddingTop: insets.top + 10, paddingBottom: 120 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Header */}
         <View style={[styles.header, { backgroundColor: theme.surface }]}>
-          <TouchableOpacity onPress={prevMonth} style={styles.navBtn}>
+          <TouchableOpacity onPress={prevMonth} style={styles.navBtn} activeOpacity={0.6}>
             <MaterialCommunityIcons name="chevron-left" size={28} color={theme.text} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={goToday}>
+          <TouchableOpacity onPress={goToday} activeOpacity={0.7}>
             <Text style={[styles.monthTitle, { color: theme.text }]}>
-              {MONTHS_TR[month]} {year}
+              {monthNames[month]} {year}
             </Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={nextMonth} style={styles.navBtn}>
+          <TouchableOpacity onPress={nextMonth} style={styles.navBtn} activeOpacity={0.6}>
             <MaterialCommunityIcons name="chevron-right" size={28} color={theme.text} />
           </TouchableOpacity>
         </View>
-      </Animated.View>
 
-      {/* Gün başlıkları */}
-      <View style={styles.daysHeader}>
-        {DAYS_TR.map((d) => (
-          <Text key={d} style={[styles.dayHeaderText, { color: theme.textTertiary }]}>{d}</Text>
-        ))}
-      </View>
+        {/* Gün başlıkları */}
+        <View style={styles.daysHeader}>
+          {dayHeaders.map((d) => (
+            <Text key={d} style={[styles.dayHeaderText, { color: theme.textTertiary }]}>{d}</Text>
+          ))}
+        </View>
 
-      {/* Takvim grid */}
-      <View style={styles.calendarGrid}>
-        {Array.from({ length: adjustedFirstDay }).map((_, i) => (
-          <View key={`e-${i}`} style={styles.dayCell} />
-        ))}
-        {Array.from({ length: daysInMonth }).map((_, i) => {
-          const dayNum = i + 1;
-          const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
-          const isToday = dateStr === todayDate;
-          const bgColor = getDayColor(i, dateStr);
-          const hasColor = bgColor !== 'transparent';
-          const hasMood = hasMoodRecorded(dateStr);
-          const hasData = hasLogData(dateStr);
+        {/* Takvim grid */}
+        <View style={styles.calendarGrid}>
+          {Array.from({ length: adjustedFirstDay }).map((_, i) => (
+            <View key={`e-${i}`} style={styles.dayCell} />
+          ))}
+          {Array.from({ length: daysInMonth }).map((_, i) => {
+            const dayNum = i + 1;
+            const dateStr = formatDateStr(dayNum);
+            const isToday = dateStr === todayDate;
+            const phaseColor = getDayColor(i);
+            const hasLog = !!dailyLogs[dateStr];
+            const isSelected = dateStr === selectedDay;
 
-          return (
-            <TouchableOpacity
-              key={i}
-              style={[
-                styles.dayCell,
-                hasColor && { backgroundColor: bgColor + '15' },
-                isToday && [styles.todayCell, { borderColor: theme.primary }],
-              ]}
-              activeOpacity={0.6}
-              onPress={() => handleDayPress(dateStr)}
-            >
-              <Text style={[
-                styles.dayText,
-                { color: theme.text },
-                isToday && { color: theme.primary, fontWeight: '800' },
-                hasColor && { color: bgColor, fontWeight: '700' },
-              ]}>
-                {dayNum}
-              </Text>
-              <View style={styles.indicatorsRow}>
-                {hasColor && (
-                  <View style={[styles.dayDot, { backgroundColor: bgColor }]} />
-                )}
-                {hasMood && (
-                  <View style={[styles.dayDot, { backgroundColor: VIPColors.gold }]} />
-                )}
-                {hasData && !hasColor && !hasMood && (
-                  <View style={[styles.dayDot, { backgroundColor: theme.primary }]} />
-                )}
-              </View>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+            return (
+              <TouchableOpacity
+                key={i}
+                style={[
+                  styles.dayCell,
+                  phaseColor && { backgroundColor: phaseColor + '15' },
+                  isToday && [styles.todayCell, { borderColor: theme.primary }],
+                  isSelected && [styles.selectedCell, { backgroundColor: theme.primary + '25', borderColor: theme.primary }],
+                ]}
+                activeOpacity={0.5}
+                onPress={() => handleDayPress(dateStr)}
+              >
+                <Text style={[
+                  styles.dayText,
+                  { color: theme.text },
+                  isToday && { color: theme.primary, fontWeight: '800' },
+                  phaseColor && { color: phaseColor, fontWeight: '700' },
+                  isSelected && { color: theme.primary, fontWeight: '800' },
+                ]}>
+                  {dayNum}
+                </Text>
+                {/* Renkli faz noktası */}
+                {phaseColor && <View style={[styles.dayDot, { backgroundColor: phaseColor }]} />}
+                {/* Log kaydı göstergesi */}
+                {hasLog && !phaseColor && <View style={[styles.dayDot, { backgroundColor: theme.textTertiary }]} />}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
 
-      {/* Legend */}
-      <Animated.View entering={FadeInDown.delay(200)}>
+        {/* Legend */}
         <View style={[styles.legend, { backgroundColor: theme.surface }]}>
           {[
             { color: CyclePhaseColors.period, label: t('calendar.period') },
             { color: CyclePhaseColors.fertile, label: t('calendar.fertile') },
             { color: CyclePhaseColors.ovulation, label: t('calendar.ovulation') },
-            { color: VIPColors.gold, label: t('log.mood') },
           ].map((l) => (
             <View key={l.label} style={styles.legendItem}>
               <View style={[styles.legendDot, { backgroundColor: l.color }]} />
@@ -200,57 +190,45 @@ export default function CalendarScreen() {
             </View>
           ))}
         </View>
-      </Animated.View>
+      </ScrollView>
 
-      {/* Day Detail Modal */}
-      <Modal
-        visible={modalVisible}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setModalVisible(false)}
-      >
-        <TouchableOpacity
-          style={styles.modalOverlay}
-          activeOpacity={1}
-          onPress={() => setModalVisible(false)}
-        >
-          <TouchableOpacity activeOpacity={1} style={[styles.modalContent, { backgroundColor: theme.surface }]}>
-            {/* Modal Header */}
-            <View style={styles.modalHeader}>
-              <View style={[styles.modalDateBadge, { backgroundColor: theme.primary + '15' }]}>
-                <MaterialCommunityIcons name="calendar" size={18} color={theme.primary} />
-                <Text style={[styles.modalDateText, { color: theme.primary }]}>
-                  {selectedDate ? formatModalDate(selectedDate) : ''}
-                </Text>
-              </View>
-              <TouchableOpacity onPress={() => setModalVisible(false)} style={[styles.modalCloseBtn, { backgroundColor: theme.background }]}>
-                <MaterialCommunityIcons name="close" size={20} color={theme.textSecondary} />
-              </TouchableOpacity>
-            </View>
+      {/* Gün Detay Modal */}
+      <Modal visible={!!selectedDay} transparent animationType="slide" onRequestClose={() => setSelectedDay(null)}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: theme.surface }]}>
+            <View style={styles.modalHandle} />
+
+            {/* Tarih başlığı */}
+            <Text style={[styles.modalDate, { color: theme.text }]}>
+              {selectedDay ? (() => {
+                const d = new Date(selectedDay);
+                return `${d.getDate()} ${monthNames[d.getMonth()]} ${d.getFullYear()}`;
+              })() : ''}
+            </Text>
 
             {selectedLog ? (
-              <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
+              <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 350 }}>
                 {/* Akış */}
-                {selectedLog.flow > 0 && (
-                  <View style={styles.modalSection}>
-                    <Text style={[styles.modalSectionTitle, { color: theme.text }]}>🩸 Akış Yoğunluğu</Text>
-                    <View style={[styles.modalTag, { backgroundColor: CyclePhaseColors.period + '15', borderColor: CyclePhaseColors.period + '40' }]}>
-                      <Text style={[styles.modalTagText, { color: CyclePhaseColors.period }]}>
-                        {flowLabels[selectedLog.flow] || 'Bilinmiyor'}
-                      </Text>
-                    </View>
+                {selectedLog.flow !== undefined && selectedLog.flow > 0 && (
+                  <View style={styles.modalRow}>
+                    <MaterialCommunityIcons name="water" size={18} color={FLOW_COLORS[selectedLog.flow]} />
+                    <Text style={[styles.modalRowText, { color: theme.text }]}>
+                      {t(FLOW_LABELS_KEY[selectedLog.flow])}
+                    </Text>
                   </View>
                 )}
 
-                {/* Ruh Halleri */}
+                {/* Ruh halleri */}
                 {selectedLog.moods && selectedLog.moods.length > 0 && (
                   <View style={styles.modalSection}>
-                    <Text style={[styles.modalSectionTitle, { color: theme.text }]}>💭 Ruh Hali</Text>
-                    <View style={styles.modalTagRow}>
-                      {selectedLog.moods.map((mood: string) => (
-                        <View key={mood} style={[styles.modalTag, { backgroundColor: VIPColors.gold + '15', borderColor: VIPColors.gold + '40' }]}>
-                          <Text style={styles.modalTagEmoji}>{MOOD_EMOJIS[mood] || '😐'}</Text>
-                          <Text style={[styles.modalTagText, { color: VIPColors.gold }]}>{t(`moods.${mood}`)}</Text>
+                    <Text style={[styles.modalSectionTitle, { color: theme.textSecondary }]}>
+                      {t('log.mood')}
+                    </Text>
+                    <View style={styles.modalChips}>
+                      {selectedLog.moods.map((m: MoodType) => (
+                        <View key={m} style={[styles.modalChip, { backgroundColor: theme.primary + '12' }]}>
+                          <Text style={styles.modalChipEmoji}>{MOOD_EMOJIS[m] || '😐'}</Text>
+                          <Text style={[styles.modalChipText, { color: theme.text }]}>{t(`moods.${m}`)}</Text>
                         </View>
                       ))}
                     </View>
@@ -260,12 +238,14 @@ export default function CalendarScreen() {
                 {/* Semptomlar */}
                 {selectedLog.symptoms && selectedLog.symptoms.length > 0 && (
                   <View style={styles.modalSection}>
-                    <Text style={[styles.modalSectionTitle, { color: theme.text }]}>🩺 Semptomlar</Text>
-                    <View style={styles.modalTagRow}>
-                      {selectedLog.symptoms.map((sym: string) => (
-                        <View key={sym} style={[styles.modalTag, { backgroundColor: '#26D9B015', borderColor: '#26D9B040' }]}>
-                          <Text style={styles.modalTagEmoji}>{SYMPTOM_ICONS[sym] || '💊'}</Text>
-                          <Text style={[styles.modalTagText, { color: '#26D9B0' }]}>{t(`symptoms.${sym}`)}</Text>
+                    <Text style={[styles.modalSectionTitle, { color: theme.textSecondary }]}>
+                      {t('log.symptoms')}
+                    </Text>
+                    <View style={styles.modalChips}>
+                      {selectedLog.symptoms.map((s: SymptomType) => (
+                        <View key={s} style={[styles.modalChip, { backgroundColor: '#26D9B012' }]}>
+                          <Text style={styles.modalChipEmoji}>{SYMPTOM_ICONS[s] || '💊'}</Text>
+                          <Text style={[styles.modalChipText, { color: theme.text }]}>{t(`symptoms.${s}`)}</Text>
                         </View>
                       ))}
                     </View>
@@ -273,95 +253,142 @@ export default function CalendarScreen() {
                 )}
 
                 {/* Notlar */}
-                {selectedLog.notes && selectedLog.notes.length > 0 && (
+                {selectedLog.notes ? (
                   <View style={styles.modalSection}>
-                    <Text style={[styles.modalSectionTitle, { color: theme.text }]}>📝 Notlar</Text>
-                    <View style={[styles.modalNoteBox, { backgroundColor: theme.background }]}>
-                      <Text style={[styles.modalNoteText, { color: theme.textSecondary }]}>"{selectedLog.notes}"</Text>
-                    </View>
+                    <Text style={[styles.modalSectionTitle, { color: theme.textSecondary }]}>
+                      {t('log.notes')}
+                    </Text>
+                    <Text style={[styles.modalNotes, { color: theme.text, backgroundColor: isDarkMode ? '#2A2845' : '#F8F8FC' }]}>
+                      {selectedLog.notes}
+                    </Text>
+                  </View>
+                ) : null}
+
+                {/* BBT / Kilo / Su */}
+                {(selectedLog.temperature || selectedLog.weight || selectedLog.waterGlasses) && (
+                  <View style={[styles.modalMetrics, { borderTopColor: theme.border }]}>
+                    {selectedLog.temperature ? (
+                      <View style={styles.metricItem}>
+                        <MaterialCommunityIcons name="thermometer" size={16} color="#E8446A" />
+                        <Text style={[styles.metricValue, { color: theme.text }]}>
+                          {selectedLog.temperature}°{settings.temperatureUnit === 'celsius' ? 'C' : 'F'}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {selectedLog.weight ? (
+                      <View style={styles.metricItem}>
+                        <MaterialCommunityIcons name="scale-bathroom" size={16} color="#26D9B0" />
+                        <Text style={[styles.metricValue, { color: theme.text }]}>
+                          {selectedLog.weight} {settings.weightUnit}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {selectedLog.waterGlasses ? (
+                      <View style={styles.metricItem}>
+                        <MaterialCommunityIcons name="cup-water" size={16} color="#5B8DEF" />
+                        <Text style={[styles.metricValue, { color: theme.text }]}>
+                          {selectedLog.waterGlasses} {t('log.water_glasses')}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                 )}
               </ScrollView>
             ) : (
-              <View style={styles.modalEmptyState}>
-                <MaterialCommunityIcons name="note-off-outline" size={48} color={theme.textTertiary} />
-                <Text style={[styles.modalEmptyText, { color: theme.textSecondary }]}>
-                  Bu gün için kayıt bulunamadı
+              <View style={styles.noLogState}>
+                <MaterialCommunityIcons name="note-edit-outline" size={40} color={theme.textTertiary} />
+                <Text style={[styles.noLogText, { color: theme.textSecondary }]}>
+                  {t('calendar.no_log')}
                 </Text>
-                <Text style={[styles.modalEmptyHint, { color: theme.textTertiary }]}>
-                  Kayıt sekmesinden günlük ekleyebilirsiniz ✨
+                <Text style={[styles.noLogHint, { color: theme.textTertiary }]}>
+                  {t('calendar.no_log_hint')}
                 </Text>
               </View>
             )}
-          </TouchableOpacity>
-        </TouchableOpacity>
+
+            {/* Butonlar */}
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={[styles.modalBtn, { backgroundColor: theme.primary }]}
+                onPress={handleLogDay}
+                activeOpacity={0.8}
+              >
+                <MaterialCommunityIcons name="pencil" size={18} color="#FFF" />
+                <Text style={styles.modalBtnText}>
+                  {selectedLog ? t('common.edit') : t('calendar.log_this_day')}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalBtnSecondary, { borderColor: theme.border }]}
+                onPress={() => setSelectedDay(null)}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.modalBtnSecondaryText, { color: theme.textSecondary }]}>
+                  {t('common.close')}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
       </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingTop: 50 },
+  container: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingVertical: 16,
     marginHorizontal: 16,
     borderRadius: 16,
     marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
   },
-  navBtn: { padding: 4 },
+  navBtn: { padding: 6, borderRadius: 12 },
   monthTitle: { fontSize: 20, fontWeight: '700', letterSpacing: 0.3 },
   daysHeader: {
     flexDirection: 'row',
     paddingHorizontal: 16,
-    marginBottom: 8,
+    marginBottom: 6,
   },
   dayHeaderText: {
-    flex: 1,
+    width: DAY_SIZE,
     textAlign: 'center',
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
-    letterSpacing: 0.3,
-    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   calendarGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
   },
   dayCell: {
-    width: '14.28%',
-    aspectRatio: 1,
+    width: DAY_SIZE,
+    height: DAY_SIZE,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 12,
-    paddingTop: 4,
-    paddingBottom: 2,
+    borderRadius: DAY_SIZE / 2.5,
+    position: 'relative',
   },
   todayCell: {
     borderWidth: 2,
   },
-  dayText: {
-    fontSize: 14,
-    fontWeight: '500',
-    textAlign: 'center',
+  selectedCell: {
+    borderWidth: 2,
   },
-  indicatorsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    marginTop: 3,
-    height: 5,
+  dayText: {
+    fontSize: 15,
+    fontWeight: '500',
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   dayDot: {
+    position: 'absolute',
+    bottom: 4,
     width: 5,
     height: 5,
     borderRadius: 3,
@@ -374,82 +401,93 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     padding: 14,
     borderRadius: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
   },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 10, height: 10, borderRadius: 5 },
   legendText: { fontSize: 13, fontWeight: '500' },
 
-  /* Modal Styles */
+  // Modal
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 24,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
   },
   modalContent: {
-    width: '100%',
-    maxHeight: '70%',
-    borderRadius: 24,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.15,
-    shadowRadius: 24,
-    elevation: 12,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    padding: 24,
+    paddingBottom: 40,
+    minHeight: 280,
   },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  modalHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(150,150,150,0.3)',
+    alignSelf: 'center',
+    marginBottom: 16,
+  },
+  modalDate: {
+    fontSize: 20,
+    fontWeight: '800',
+    textAlign: 'center',
     marginBottom: 20,
+    letterSpacing: 0.3,
   },
-  modalDateBadge: {
+  modalRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 12,
-  },
-  modalDateText: { fontSize: 16, fontWeight: '700' },
-  modalCloseBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalBody: { maxHeight: 350 },
-  modalSection: { marginBottom: 18 },
-  modalSectionTitle: { fontSize: 15, fontWeight: '700', marginBottom: 10 },
-  modalTagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  modalTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  modalTagEmoji: { fontSize: 16 },
-  modalTagText: { fontSize: 13, fontWeight: '600' },
-  modalNoteBox: {
-    padding: 14,
-    borderRadius: 14,
-  },
-  modalNoteText: { fontSize: 14, fontStyle: 'italic', lineHeight: 20 },
-  modalEmptyState: {
-    alignItems: 'center',
-    paddingVertical: 30,
     gap: 10,
+    paddingVertical: 8,
   },
-  modalEmptyText: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
-  modalEmptyHint: { fontSize: 13, textAlign: 'center' },
+  modalRowText: { fontSize: 16, fontWeight: '600' },
+  modalSection: { marginTop: 16 },
+  modalSectionTitle: { fontSize: 13, fontWeight: '700', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
+  modalChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  modalChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    gap: 4,
+  },
+  modalChipEmoji: { fontSize: 14 },
+  modalChipText: { fontSize: 13, fontWeight: '500' },
+  modalNotes: {
+    fontSize: 14,
+    lineHeight: 20,
+    padding: 12,
+    borderRadius: 12,
+  },
+  modalMetrics: {
+    flexDirection: 'row',
+    gap: 16,
+    paddingTop: 16,
+    marginTop: 16,
+    borderTopWidth: 1,
+  },
+  metricItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  metricValue: { fontSize: 14, fontWeight: '600' },
+  noLogState: { alignItems: 'center', paddingVertical: 24, gap: 8 },
+  noLogText: { fontSize: 16, fontWeight: '600' },
+  noLogHint: { fontSize: 13, textAlign: 'center' },
+  modalActions: { marginTop: 20, gap: 10 },
+  modalBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+    borderRadius: 16,
+    gap: 8,
+  },
+  modalBtnText: { fontSize: 16, fontWeight: '700', color: '#FFF' },
+  modalBtnSecondary: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    borderRadius: 16,
+    borderWidth: 1.5,
+  },
+  modalBtnSecondaryText: { fontSize: 15, fontWeight: '600' },
 });
