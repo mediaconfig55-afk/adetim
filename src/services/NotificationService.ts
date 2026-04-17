@@ -3,6 +3,7 @@ import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 import { Cycle, Settings } from '../types/cycle';
 import * as CycleEngine from './CycleEngine';
+import i18n from '../i18n';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -92,8 +93,8 @@ export class NotificationService {
       if (periodReminderDate > now) {
         await this.scheduleNotification(
           'period_soon',
-          'Adetiniz Yaklaşıyor 🌸',
-          'Tahminlerimize göre adet gününüz yarın başlayabilir.',
+          i18n.t('notifications.period_soon_title'),
+          i18n.t('notifications.period_soon_body'),
           periodReminderDate
         );
       }
@@ -108,8 +109,8 @@ export class NotificationService {
         if (fertileReminderDate > now) {
           await this.scheduleNotification(
             'fertile_soon',
-            'Doğurganlık Penceresi 🌟',
-            'Doğurganlık pencereniz yarın başlıyor. Hamilelik planlıyorsanız bu günleri değerlendirin.',
+            i18n.t('notifications.fertile_soon_title'),
+            i18n.t('notifications.fertile_soon_body'),
             fertileReminderDate
           );
         }
@@ -129,8 +130,8 @@ export class NotificationService {
         if (lateReminderDate > now) {
           await this.scheduleNotification(
             'period_late',
-            'Gecikme Olabilir mi? 🗓️',
-            'Adet gününüz 2 gün gecikmiş görünüyor. Lütfen durumu kaydedin.',
+            i18n.t('notifications.period_late_title'),
+            i18n.t('notifications.period_late_body'),
             lateReminderDate
           );
         }

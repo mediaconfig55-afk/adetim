@@ -1,6 +1,7 @@
 {
   "app": {
-    "name": "ADETİM"
+    "name": "ADETİM",
+    "splash_subtitle": "Sağlığınız için tasarlandı"
   },
   "onboarding": {
     "welcome_title": "ADETİM'e\nHoş Geldiniz",
@@ -22,7 +23,8 @@
     "back": "Geri",
     "nice_to_meet_you": "Seninle tanışalım!",
     "how_should_we_call_you": "Sana nasıl hitap etmemizi istersin?",
-    "continue": "Devam Et"
+    "continue": "Devam Et",
+    "name_placeholder": "İsminiz..."
   },
   "setup": {
     "title": "Bilgilerinizi Girin",
@@ -215,6 +217,12 @@
     "version_info": "Sürüm {{version}}\n\nSağlığınız için özenle tasarlandı ❤️\n\n© 2026 Adetim App",
     "email_error": "E-posta uygulaması açılamadı.",
     "made_with_love": "Sevgiyle yapıldı ❤️",
+    "theme_default": "Klasik Rose",
+    "theme_ocean": "Okyanus",
+    "theme_forest": "Orman",
+    "theme_royal": "Kraliyet",
+    "theme_gold": "Altın",
+    "coming_soon": "Yakında kullanıma sunulacak...",
     "privacy_text": "ADETİM Gizlilik Politikası\n\nSon güncelleme: 10 Nisan 2026\n\n1. VERİ TOPLAMA\nADETİM uygulaması, verilerinizi yalnızca cihazınızda saklar. Hiçbir kişisel veri sunucularımıza gönderilmez.\n\n2. VERİ GÜVENLİĞİ\nTüm verileriniz cihazınızda şifrelenmiş olarak saklanır. PIN ve biyometrik kimlik doğrulama ile ek güvenlik sağlanır.\n\n3. ÜÇÜNCÜ TARAF PAYLAŞIMI\nVerileriniz hiçbir üçüncü taraf ile paylaşılmaz.\n\n4. VERİ SİLME\nUygulamayı kaldırdığınızda tüm verileriniz cihazınızdan silinir.\n\n5. ÇEREZLer\nUygulama çerez kullanmaz.\n\n6. İLETİŞİM\nSorularınız için: destek@adetim.app\n\nBu gizlilik politikası zaman zaman güncellenebilir. Güncellemeler uygulama içinde bildirilir."
   },
   "security": {
@@ -223,7 +231,10 @@
     "confirm_pin": "PIN'i Onaylayın",
     "enable_pin_first": "Önce PIN kilidini aktif etmelisiniz.",
     "verify_to_enable": "Aktifleştirmek için doğrulayın",
-    "biometric_not_supported": "Cihazınızda biyometrik kimlik doğrulama desteklenmiyor veya ayarlanmamış."
+    "biometric_not_supported": "Cihazınızda biyometrik kimlik doğrulama desteklenmiyor veya ayarlanmamış.",
+    "use_pin": "PIN Kullan",
+    "cancel": "İptal",
+    "verify_prompt": "Uygulamayı açmak için doğrulayın"
   },
   "common": {
     "cancel": "İptal",
@@ -239,6 +250,14 @@
     "close": "Kapat",
     "share": "Paylaş",
     "days": "gün"
+  },
+  "notifications": {
+    "period_soon_title": "Adetiniz Yaklaşıyor 🌸",
+    "period_soon_body": "Tahminlerimize göre adet gününüz yarın başlayabilir.",
+    "fertile_soon_title": "Doğurganlık Penceresi 🌟",
+    "fertile_soon_body": "Doğurganlık pencereniz yarın başlıyor. Hamilelik planlıyorsanız bu günleri değerlendirin.",
+    "period_late_title": "Gecikme Olabilir mi? 🗓️",
+    "period_late_body": "Adet gününüz 2 gün gecikmiş görünüyor. Lütfen durumu kaydedin."
   },
   "report": {
     "title": "Döngü Raporu",

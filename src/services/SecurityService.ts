@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import * as LocalAuthentication from 'expo-local-authentication';
+import i18n from '../i18n';
 
 const PIN_KEY = 'adetim_secure_pin';
 
@@ -76,12 +77,12 @@ export class SecurityService {
   /**
    * Prompts the user for biometric authentication
    */
-  static async authenticateBiometric(promptMessage: string = 'Uygulamayı açmak için doğrulayın'): Promise<boolean> {
+  static async authenticateBiometric(promptMessage?: string): Promise<boolean> {
     try {
       const result = await LocalAuthentication.authenticateAsync({
-        promptMessage,
-        fallbackLabel: 'PIN Kullan',
-        cancelLabel: 'İptal',
+        promptMessage: promptMessage || i18n.t('security.verify_prompt'),
+        fallbackLabel: i18n.t('security.use_pin'),
+        cancelLabel: i18n.t('security.cancel'),
         disableDeviceFallback: false,
       });
       return result.success;

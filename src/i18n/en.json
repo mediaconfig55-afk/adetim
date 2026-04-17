@@ -1,6 +1,7 @@
 {
   "app": {
-    "name": "ADETİM"
+    "name": "ADETİM",
+    "splash_subtitle": "Designed for your health"
   },
   "onboarding": {
     "welcome_title": "Welcome to\nADETİM",
@@ -22,7 +23,8 @@
     "back": "Back",
     "nice_to_meet_you": "Nice to meet you!",
     "how_should_we_call_you": "How should we call you?",
-    "continue": "Continue"
+    "continue": "Continue",
+    "name_placeholder": "Your name..."
   },
   "setup": {
     "title": "Enter Your Info",
@@ -215,6 +217,12 @@
     "version_info": "Version {{version}}\n\nDesigned with care for your health ❤️\n\n© 2026 Adetim App",
     "email_error": "Could not open email app.",
     "made_with_love": "Made with love ❤️",
+    "theme_default": "Classic Rose",
+    "theme_ocean": "Ocean",
+    "theme_forest": "Forest",
+    "theme_royal": "Royal",
+    "theme_gold": "Gold",
+    "coming_soon": "Coming soon...",
     "privacy_text": "ADETİM Privacy Policy\n\nLast updated: April 10, 2026\n\n1. DATA COLLECTION\nThe ADETİM app stores your data only on your device. No personal data is sent to our servers.\n\n2. DATA SECURITY\nAll your data is stored encrypted on your device. Additional security is provided through PIN and biometric authentication.\n\n3. THIRD-PARTY SHARING\nYour data is never shared with any third party.\n\n4. DATA DELETION\nWhen you uninstall the app, all your data is deleted from your device.\n\n5. COOKIES\nThe app does not use cookies.\n\n6. CONTACT\nFor questions: destek@adetim.app\n\nThis privacy policy may be updated from time to time. Updates will be notified within the app."
   },
   "security": {
@@ -223,7 +231,10 @@
     "confirm_pin": "Confirm PIN",
     "enable_pin_first": "You need to enable PIN lock first.",
     "verify_to_enable": "Verify to enable",
-    "biometric_not_supported": "Biometric authentication is not supported or not enrolled on this device."
+    "biometric_not_supported": "Biometric authentication is not supported or not enrolled on this device.",
+    "use_pin": "Use PIN",
+    "cancel": "Cancel",
+    "verify_prompt": "Verify to open the app"
   },
   "common": {
     "cancel": "Cancel",
@@ -239,6 +250,14 @@
     "close": "Close",
     "share": "Share",
     "days": "days"
+  },
+  "notifications": {
+    "period_soon_title": "Your Period is Coming 🌸",
+    "period_soon_body": "Based on our predictions, your period may start tomorrow.",
+    "fertile_soon_title": "Fertile Window 🌟",
+    "fertile_soon_body": "Your fertile window starts tomorrow. If you're planning a pregnancy, take note.",
+    "period_late_title": "Could It Be Late? 🗓️",
+    "period_late_body": "Your period appears to be 2 days late. Please log your status."
   },
   "report": {
     "title": "Cycle Report",

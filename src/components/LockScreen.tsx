@@ -3,7 +3,6 @@ import { View, Text, StyleSheet, Dimensions, TouchableOpacity, Vibration } from 
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
-  useDerivedValue,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';

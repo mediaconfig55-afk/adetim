@@ -26,30 +26,48 @@ export function calculateAveragePeriodLength(cycles: Cycle[], count = 6): number
 }
 
 /**
- * İki tarih arasındaki gün farkını hesaplar
+ * Tarihleri saat diliminden bağımsız olarak güvenli bir şekilde parse eder (Local Time).
+ * 'YYYY-MM-DD' formatını kullanır.
+ */
+export function parseSafeDate(dateStr: string): Date {
+  const [year, month, day] = dateStr.split('-').map(Number);
+  // Ay 0-indexed olduğu için 1 çıkarıyoruz
+  const date = new Date(year, month - 1, day);
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+
+/**
+ * İki tarih arasındaki gün farkını hesaplar (Local Time)
  */
 export function daysBetween(date1: string, date2: string): number {
-  const d1 = new Date(date1);
-  const d2 = new Date(date2);
-  d1.setHours(0, 0, 0, 0);
-  d2.setHours(0, 0, 0, 0);
+  const d1 = parseSafeDate(date1);
+  const d2 = parseSafeDate(date2);
   return Math.round((d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 /**
- * Tarihe gün ekler
+ * Tarihe gün ekler ve ISO string formatında geri döner
  */
 export function addDays(dateStr: string, days: number): string {
-  const date = new Date(dateStr);
+  const date = parseSafeDate(dateStr);
   date.setDate(date.getDate() + days);
-  return date.toISOString().split('T')[0];
+  
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 /**
- * Bugünün tarihini ISO string olarak döndürür
+ * Bugünün tarihini 'YYYY-MM-DD' formatında (Local Time) döndürür
  */
 export function todayStr(): string {
-  return new Date().toISOString().split('T')[0];
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 /**

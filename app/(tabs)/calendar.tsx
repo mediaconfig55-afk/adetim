@@ -13,13 +13,14 @@ import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useAppStore } from '../../src/stores/appStore';
 import { getActiveTheme, CyclePhaseColors } from '../../src/themes';
-import { getMonthCycleDays, todayStr } from '../../src/services/CycleEngine';
+import { getMonthCycleDays, todayStr, parseSafeDate } from '../../src/services/CycleEngine';
 import { MOOD_EMOJIS } from '../../src/constants/moods';
 import { SYMPTOM_ICONS } from '../../src/constants/symptoms';
-import { MoodType, SymptomType, FlowIntensity } from '../../src/types/cycle';
+import { MoodType, SymptomType } from '../../src/types/cycle';
+import { CYCLE_PHASES } from '../../src/constants/phases';
 
 const { width } = Dimensions.get('window');
 const DAY_SIZE = (width - 32) / 7; // 7 sütun, 16px padding her taraftan
@@ -46,25 +47,26 @@ export default function CalendarScreen() {
 
   // i18n gün başlıkları
   const dayHeaders = useMemo(() => {
-    const lang = i18n.language;
-    if (lang === 'en') return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    return ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+    // Standardize week start to Monday (0=Sun, 1=Mon... in JS Date, but we usually want order)
+    const baseDate = new Date(2024, 0, 1); // A Monday
+    return Array.from({ length: 7 }).map((_, i) => {
+      const d = new Date(baseDate);
+      d.setDate(baseDate.getDate() + i);
+      return d.toLocaleDateString(i18n.language, { weekday: 'short' });
+    });
   }, [i18n.language]);
 
   // i18n ay isimleri
   const monthNames = useMemo(() => {
-    const lang = i18n.language;
-    if (lang === 'en') {
-      return ['January', 'February', 'March', 'April', 'May', 'June',
-        'July', 'August', 'September', 'October', 'November', 'December'];
-    }
-    return ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
-      'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+    return Array.from({ length: 12 }).map((_, i) => {
+      const d = new Date(2024, i, 1);
+      return d.toLocaleDateString(i18n.language, { month: 'long' });
+    });
   }, [i18n.language]);
 
   const cycleDays = useMemo(() =>
     getMonthCycleDays(year, month, lastPeriodDate, settings.defaultCycleLength, settings.defaultPeriodLength, settings.lutealPhaseLength),
-    [year, month, lastPeriodDate, settings]
+    [year, month, lastPeriodDate, settings.defaultCycleLength, settings.defaultPeriodLength, settings.lutealPhaseLength]
   );
 
   const firstDayOfMonth = new Date(year, month, 1).getDay();
@@ -84,9 +86,9 @@ export default function CalendarScreen() {
   const getDayColor = (dayIndex: number) => {
     const cd = cycleDays[dayIndex];
     if (!cd) return null;
-    if (cd.isOvulation) return CyclePhaseColors.ovulation;
-    if (cd.isPeriod) return CyclePhaseColors.period;
-    if (cd.isFertile) return CyclePhaseColors.fertile;
+    if (cd.isOvulation) return CYCLE_PHASES.ovulation.color;
+    if (cd.isPeriod) return CYCLE_PHASES.menstrual.color;
+    if (cd.isFertile) return CYCLE_PHASES.ovulation.color; // Using ovulation color for fertile highlighting on cal
     return null;
   };
 
@@ -201,8 +203,8 @@ export default function CalendarScreen() {
             {/* Tarih başlığı */}
             <Text style={[styles.modalDate, { color: theme.text }]}>
               {selectedDay ? (() => {
-                const d = new Date(selectedDay);
-                return `${d.getDate()} ${monthNames[d.getMonth()]} ${d.getFullYear()}`;
+                const d = parseSafeDate(selectedDay);
+                return d.toLocaleDateString(i18n.language, { day: 'numeric', month: 'long', year: 'numeric' });
               })() : ''}
             </Text>
 

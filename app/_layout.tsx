@@ -85,6 +85,19 @@ export default function RootLayout() {
 
   if (!isReady) return null;
 
+  // Güvenlik Flickering Önleme: Kilitliyken Stack'i (ana uygulamayı) hiç render etme.
+  if (!isUnlocked && (settings.isPinEnabled || settings.biometricEnabled)) {
+    return (
+      <>
+        <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+        <LockScreen
+          onUnlock={() => setUnlocked(true)}
+          isBiometricEnabled={settings.biometricEnabled}
+        />
+      </>
+    );
+  }
+
   return (
     <>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
@@ -94,13 +107,6 @@ export default function RootLayout() {
         <Stack.Screen name="setup" />
         <Stack.Screen name="(tabs)" />
       </Stack>
-
-      {isReady && !isUnlocked && (settings.isPinEnabled || settings.biometricEnabled) && (
-        <LockScreen
-          onUnlock={() => setUnlocked(true)}
-          isBiometricEnabled={settings.biometricEnabled}
-        />
-      )}
     </>
   );
 }

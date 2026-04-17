@@ -19,7 +19,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useAppStore } from '../../src/stores/appStore';
 import { getActiveTheme } from '../../src/themes';
 import { FlowIntensity, MoodType, SymptomType } from '../../src/types/cycle';
-import { todayStr } from '../../src/services/CycleEngine';
+import { todayStr, parseSafeDate } from '../../src/services/CycleEngine';
 import { MOOD_EMOJIS, MOODS } from '../../src/constants/moods';
 import { SYMPTOM_ICONS, SYMPTOM_LIST } from '../../src/constants/symptoms';
 import * as Haptics from 'expo-haptics';
@@ -37,14 +37,10 @@ const FLOW_LABELS = ['flow_none', 'flow_spotting', 'flow_light', 'flow_medium', 
 
 const WATER_MAX = 10;
 
-function formatDisplayDate(dateStr: string, lang: string = 'tr'): string {
+function formatDisplayDate(dateStr: string, locale: string = 'tr'): string {
   try {
-    const d = new Date(dateStr);
-    const months: Record<string, string[]> = {
-      tr: ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'],
-      en: ['January','February','March','April','May','June','July','August','September','October','November','December'],
-    };
-    return `${d.getDate()} ${(months[lang] || months.tr)[d.getMonth()]} ${d.getFullYear()}`;
+    const d = parseSafeDate(dateStr);
+    return d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
   } catch {
     return dateStr;
   }

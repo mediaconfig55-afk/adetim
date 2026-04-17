@@ -30,14 +30,18 @@ import {
   daysUntilNextPeriod,
   daysUntilNextOvulation,
   getCyclePhase,
-  todayStr,
 } from '../../src/services/CycleEngine';
+import { MoodType, SymptomType } from '../../src/types/cycle';
+import { todayStr, parseSafeDate } from '../../src/services/CycleEngine';
+import { MOOD_EMOJIS, MOODS } from '../../src/constants/moods';
+import { SYMPTOM_ICONS, SYMPTOM_LIST } from '../../src/constants/symptoms';
+import { CYCLE_PHASES } from '../../src/constants/phases';
 import * as Haptics from 'expo-haptics';
 
 const { width } = Dimensions.get('window');
 
 export default function HomeScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -55,9 +59,9 @@ export default function HomeScreen() {
   const avgPeriodLength = settings.defaultPeriodLength;
   const lutealPhase = settings.lutealPhaseLength;
 
-  // Aktif döngü var mı? (endDate olmayan)
+  // Aktif adet var mı? (endDate olmayan VE periodLength atanmamış = kanama devam ediyor)
   const activeCycle = cycles.find((c) => !c.endDate);
-  const isPeriodActive = !!activeCycle;
+  const isPeriodActive = !!cycles.find((c) => !c.endDate && !c.periodLength);
 
   const cycleDay = useMemo(
     () => getCurrentCycleDay(lastPeriodDate, avgCycleLength),
@@ -79,34 +83,21 @@ export default function HomeScreen() {
     [lastPeriodDate, avgPeriodLength, avgCycleLength, lutealPhase]
   );
 
-  const phaseConfig = {
-    menstrual: {
-      color: CyclePhaseColors.period,
-      icon: 'water' as const,
-      gradient: ['#FF2A5F', '#C03055'] as [string, string],
-      title: t('home.phase_menstrual'),
-    },
-    follicular: {
-      color: '#26D9B0',
-      icon: 'flower-tulip' as const,
-      gradient: ['#17EAD9', '#1BA88A'] as [string, string],
-      title: t('home.phase_follicular'),
-    },
-    ovulation: {
-      color: '#5B8DEF',
-      icon: 'star-four-points' as const,
-      gradient: ['#6078EA', '#4070D0'] as [string, string],
-      title: t('home.phase_ovulation'),
-    },
-    luteal: {
-      color: CyclePhaseColors.luteal,
-      icon: 'moon-waning-crescent' as const,
-      gradient: ['#B86FEA', '#8B5CC5'] as [string, string],
-      title: t('home.phase_luteal'),
-    },
-  };
-
-  const phase = phaseConfig[currentPhase];
+  const phase = useMemo(() => {
+    const config = CYCLE_PHASES[currentPhase];
+    // HomeScreen-specific gradients
+    const gradients: Record<string, [string, string]> = {
+      menstrual: ['#FF2A5F', '#C03055'],
+      follicular: ['#17EAD9', '#1BA88A'],
+      ovulation: ['#6078EA', '#4070D0'],
+      luteal: ['#B47AEA', '#8B5CC5'],
+    };
+    return {
+      ...config,
+      gradient: gradients[currentPhase] || gradients.menstrual,
+      title: t(config.label),
+    };
+  }, [currentPhase, t]);
   const progress = cycleDay / avgCycleLength;
 
   const pulseAnim = useSharedValue(1);
@@ -229,7 +220,7 @@ export default function HomeScreen() {
           <Animated.View entering={FadeInDown.delay(100)} style={styles.topBar}>
             <View>
               <Text style={[styles.dateText, { color: theme.textSecondary }]}>
-                {new Date().toLocaleDateString(undefined, {
+                {parseSafeDate(todayStr()).toLocaleDateString(i18n.language, {
                   weekday: 'long',
                   month: 'long',
                   day: 'numeric',
@@ -270,7 +261,7 @@ export default function HomeScreen() {
                   </Text>
                 </View>
                 <View style={[styles.phaseChip, { backgroundColor: phase.color + '20' }]}>
-                  <MaterialCommunityIcons name={phase.icon} size={14} color={phase.color} />
+                  <MaterialCommunityIcons name={phase.icon as any} size={14} color={phase.color} />
                   <Text style={[styles.phaseChipText, { color: phase.color }]}>{phase.title}</Text>
                 </View>
               </View>

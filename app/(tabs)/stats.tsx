@@ -8,7 +8,6 @@ import {
   TouchableOpacity,
   Alert,
   Share,
-  Platform,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { MaterialCommunityIcons } from '@expo/vector-icons';

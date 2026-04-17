@@ -1,25 +1,8 @@
 import { create } from 'zustand';
-import { createMMKV } from 'react-native-mmkv';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Settings, DEFAULT_SETTINGS, Cycle, DailyLog } from '../types/cycle';
 import { NotificationService } from '../services/NotificationService';
 import { todayStr, daysBetween } from '../services/CycleEngine';
-
-let storage: ReturnType<typeof createMMKV>;
-try {
-  storage = createMMKV({ id: 'adetim-storage' });
-} catch (e) {
-  // Fallback for environments where MMKV isn't available
-  console.warn('MMKV not available, using in-memory storage');
-  const memStore: Record<string, string> = {};
-  storage = {
-    getString: (key: string) => memStore[key] ?? undefined,
-    set: (key: string, value: string) => { memStore[key] = value; },
-    delete: (key: string) => { delete memStore[key]; },
-    contains: (key: string) => key in memStore,
-    getAllKeys: () => Object.keys(memStore),
-    clearAll: () => { Object.keys(memStore).forEach(k => delete memStore[k]); },
-  } as any;
-}
 
 interface AppState {
   // Settings
@@ -63,6 +46,9 @@ function scheduleNotificationsDebounced(cycles: Cycle[], settings: Settings) {
     );
   }, 500);
 }
+
+// Yarış durumlarını (race condition) önlemek için kayıt işlemini sıraya koyuyoruz
+let saveQueue: Promise<void> = Promise.resolve();
 
 export const useAppStore = create<AppState>((set, get) => ({
   settings: DEFAULT_SETTINGS,
@@ -128,11 +114,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     get().saveData();
   },
 
-  // Aktif döngünün adet fazını bitir (adet bitti)
+  // Aktif döngünün adet fazını bitir (adet bitti — döngü kapanmaz, sonraki adet başlayana kadar açık kalır)
   endPeriod: () => {
     const today = todayStr();
     const state = get();
-    const activeCycle = state.cycles.find((c) => !c.endDate);
+    // endDate olmayan VE periodLength atanmamış döngü = adet hâlâ devam ediyor
+    const activeCycle = state.cycles.find((c) => !c.endDate && !c.periodLength);
     if (!activeCycle) return;
 
     const periodLen = daysBetween(activeCycle.startDate, today);
@@ -176,7 +163,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   loadData: async () => {
     try {
-      const raw = storage.getString(STORAGE_KEY);
+      const raw = await AsyncStorage.getItem(STORAGE_KEY);
       if (raw) {
         const data = JSON.parse(raw);
         const loadedSettings = { ...DEFAULT_SETTINGS, ...data.settings };
@@ -193,19 +180,24 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   saveData: async () => {
-    try {
-      const state = get();
-      const data = {
-        settings: state.settings,
-        cycles: state.cycles,
-        dailyLogs: state.dailyLogs,
-      };
-      storage.set(STORAGE_KEY, JSON.stringify(data));
+    // Yeni kayıt işlemini kuyruğa ekle
+    saveQueue = saveQueue.then(async () => {
+      try {
+        const state = get();
+        const data = {
+          settings: state.settings,
+          cycles: state.cycles,
+          dailyLogs: state.dailyLogs,
+        };
+        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 
-      // Bildirimleri debounce ile güncelle — hızlı ardışık kayıtlar schedule'ı bozmaz
-      scheduleNotificationsDebounced(state.cycles, state.settings);
-    } catch (e) {
-      console.error('Failed to save data:', e);
-    }
+        // Bildirimleri debounce ile güncelle
+        scheduleNotificationsDebounced(state.cycles, state.settings);
+      } catch (e) {
+        console.error('Failed to save data:', e);
+      }
+    });
+
+    return saveQueue;
   },
 }));

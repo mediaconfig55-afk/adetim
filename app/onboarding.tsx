@@ -264,7 +264,7 @@ function NameStep({ onComplete }: { onComplete: (name: string) => void }) {
           <Text style={[styles.slideDesc, { marginBottom: 30 }]}>{t('onboarding.how_should_we_call_you')}</Text>
           <TextInput
             style={styles.nameInput}
-            placeholder="İsminiz..."
+            placeholder={t('onboarding.name_placeholder')}
             placeholderTextColor="rgba(255,255,255,0.4)"
             value={userName}
             onChangeText={setUserName}

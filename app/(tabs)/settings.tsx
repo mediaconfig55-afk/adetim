@@ -189,11 +189,11 @@ export default function SettingsScreen() {
       items: [
         {
           icon: 'cloud-upload-outline', label: t('settings.backup_data'), color: '#5B8DEF', type: 'navigate',
-          onPress: () => Alert.alert(t('settings.backup_data'), 'Yakında kullanıma sunulacak...'),
+          onPress: () => Alert.alert(t('settings.backup_data'), t('settings.coming_soon')),
         },
         {
           icon: 'cloud-download-outline', label: t('settings.restore_data'), color: '#26D9B0', type: 'navigate',
-          onPress: () => Alert.alert(t('settings.restore_data'), 'Yakında kullanıma sunulacak...'),
+          onPress: () => Alert.alert(t('settings.restore_data'), t('settings.coming_soon')),
         },
       ],
     },
@@ -295,11 +295,11 @@ export default function SettingsScreen() {
           <View style={[styles.modalContent, { backgroundColor: theme.surface }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>🎨 {t('settings.theme')}</Text>
             {[
-              { key: 'default', label: 'Klasik Rose', color: '#E8446A', icon: 'heart' as IconName },
-              { key: 'ocean', label: 'Okyanus', color: '#5B8DEF', icon: 'waves' as IconName },
-              { key: 'forest', label: 'Orman', color: '#26D9B0', icon: 'pine-tree' as IconName },
-              { key: 'royal', label: 'Kraliyet', color: '#B47AEA', icon: 'crown' as IconName },
-              { key: 'gold', label: 'Altın', color: '#D4A76A', icon: 'star' as IconName },
+              { key: 'default', label: t('settings.theme_default'), color: '#E8446A', icon: 'heart' as IconName },
+              { key: 'ocean', label: t('settings.theme_ocean'), color: '#5B8DEF', icon: 'waves' as IconName },
+              { key: 'forest', label: t('settings.theme_forest'), color: '#26D9B0', icon: 'pine-tree' as IconName },
+              { key: 'royal', label: t('settings.theme_royal'), color: '#B47AEA', icon: 'crown' as IconName },
+              { key: 'gold', label: t('settings.theme_gold'), color: '#D4A76A', icon: 'star' as IconName },
             ].map((t_item) => (
               <TouchableOpacity
                 key={t_item.key}

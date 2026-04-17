@@ -13,12 +13,14 @@ import Animated, {
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppStore } from '../src/stores/appStore';
+import { useTranslation } from 'react-i18next';
 
 const { width, height } = Dimensions.get('window');
 
 export default function SplashIndex() {
   const router = useRouter();
   const settings = useAppStore((s) => s.settings);
+  const { t } = useTranslation();
 
   const logoScale = useSharedValue(0.3);
   const logoOpacity = useSharedValue(0);
@@ -82,7 +84,7 @@ export default function SplashIndex() {
     }, 2500);
 
     return () => clearTimeout(timer);
-  }, [navigate]); // ✅ DÜZELTME: navigate bağımlılığı eklendi
+  }, []); // Sadece mount'ta bir kez çalışsın — navigate değişse bile timer resetlenmesin
 
   const logoAnimStyle = useAnimatedStyle(() => ({
     opacity: logoOpacity.value,
@@ -153,7 +155,7 @@ export default function SplashIndex() {
 
         {/* Alt başlık */}
         <Animated.Text style={[styles.subtitle, subtitleAnimStyle]}>
-          Sağlığınız için tasarlandı
+          {t('app.splash_subtitle')}
         </Animated.Text>
       </View>
 

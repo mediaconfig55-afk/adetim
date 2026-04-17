@@ -399,7 +399,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF8F2',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#F0D9A820',
+    borderColor: 'rgba(240, 217, 168, 0.13)',
   },
   dateText: {
     fontSize: 15,
